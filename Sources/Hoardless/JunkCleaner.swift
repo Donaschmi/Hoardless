@@ -49,16 +49,66 @@ struct JunkCategory: Identifiable, Hashable {
     ]
 }
 
-struct JunkItem: Identifiable {
+struct JunkItem: Identifiable, Sendable {
     let url: URL
     let size: Int64
+    /// The installed app this item belongs to, found from a bundle-ID folder name like com.spotify.client.
+    var appName: String? = nil
+    var appURL: URL? = nil
+
     var id: URL { url }
+    var name: String { url.lastPathComponent }
+    var title: String { appName ?? name }
+
+    /// Looks up the app that owns a folder named after its bundle ID.
+    static func make(url: URL, size: Int64) -> JunkItem {
+        var item = JunkItem(url: url, size: size)
+        let name = url.deletingPathExtension().lastPathComponent
+        if name.contains("."), let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: name) {
+            item.appURL = app
+            item.appName = FileManager.default.displayName(atPath: app.path)
+                .replacingOccurrences(of: ".app", with: "")
+        }
+        return item
+    }
+}
+
+/// Selection state of a whole category.
+enum CheckState {
+    case none, some, all
+
+    var symbol: String {
+        switch self {
+        case .none: return "square"
+        case .some: return "minus.square.fill"
+        case .all: return "checkmark.square.fill"
+        }
+    }
+}
+
+/// A checkbox that can also show a mixed state.
+struct CheckBox: View {
+    let state: CheckState
+    var disabled = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: state.symbol)
+                .font(.system(size: 16))
+                .foregroundStyle(state == .none ? Color.secondary : SidebarSection.junk.color)
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+    }
 }
 
 @MainActor
 final class JunkViewModel: ObservableObject {
     @Published var items: [String: [JunkItem]] = [:]
-    @Published var selected: Set<String> = []
+    /// The individual items that will be cleaned.
+    @Published var chosen: Set<URL> = []
+    @Published var search = ""
     @Published var expanded: Set<String> = []
     @Published var isScanning = false
     @Published var hasScanned = false
@@ -70,7 +120,39 @@ final class JunkViewModel: ObservableObject {
     }
 
     var selectedSize: Int64 {
-        JunkCategory.all.filter { selected.contains($0.id) }.reduce(0) { $0 + size(of: $1) }
+        items.values.joined().filter { chosen.contains($0.url) }.reduce(0) { $0 + $1.size }
+    }
+
+    var selectedCount: Int {
+        items.values.joined().filter { chosen.contains($0.url) }.count
+    }
+
+    /// Items of a category that match the search text.
+    func visibleItems(_ category: JunkCategory) -> [JunkItem] {
+        let all = items[category.id] ?? []
+        guard !search.isEmpty else { return all }
+        return all.filter { $0.title.localizedCaseInsensitiveContains(search) || $0.name.localizedCaseInsensitiveContains(search) }
+    }
+
+    func state(of category: JunkCategory) -> CheckState {
+        let all = items[category.id] ?? []
+        let count = all.filter { chosen.contains($0.url) }.count
+        if count == 0 { return .none }
+        return count == all.count ? .all : .some
+    }
+
+    /// Selects every item of the category, or clears them when all are already selected.
+    func toggle(_ category: JunkCategory) {
+        let urls = (items[category.id] ?? []).map(\.url)
+        if state(of: category) == .all {
+            chosen.subtract(urls)
+        } else {
+            chosen.formUnion(urls)
+        }
+    }
+
+    func toggle(_ item: JunkItem) {
+        if chosen.contains(item.url) { chosen.remove(item.url) } else { chosen.insert(item.url) }
     }
 
     func scan() {
@@ -91,7 +173,7 @@ final class JunkViewModel: ObservableObject {
                             : [folder]
                         for child in children {
                             let size = allocatedSize(of: child)
-                            if size > 0 { list.append(JunkItem(url: child, size: size)) }
+                            if size > 0 { list.append(JunkItem.make(url: child, size: size)) }
                         }
                     }
                     found[category.id] = list.sorted { $0.size > $1.size }
@@ -99,7 +181,8 @@ final class JunkViewModel: ObservableObject {
                 return found
             }.value
             self.items = found
-            self.selected = Set(JunkCategory.all.filter { $0.recommended && !(found[$0.id] ?? []).isEmpty }.map(\.id))
+            // Pre-select the categories that are safe to clean; everything can be adjusted item by item.
+            self.chosen = Set(JunkCategory.all.filter(\.recommended).flatMap { found[$0.id] ?? [] }.map(\.url))
             self.isScanning = false
             self.hasScanned = true
         }
@@ -107,19 +190,21 @@ final class JunkViewModel: ObservableObject {
 
     func clean() {
         var blocked: [Trash.Failure] = []
-        let categories = JunkCategory.all.filter { category in
-            guard selected.contains(category.id) else { return false }
+        var picked: [JunkItem] = []
+        for category in JunkCategory.all {
+            let chosenHere = (items[category.id] ?? []).filter { chosen.contains($0.url) }
+            if chosenHere.isEmpty { continue }
             if let bundleID = category.requiresQuit,
                !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
-                blocked += (items[category.id] ?? []).map {
+                blocked += chosenHere.map {
                     Trash.Failure(url: $0.url, message: "Quit the app that uses this first, then clean again.")
                 }
-                return false
+                continue
             }
-            return true
+            picked += chosenHere
         }
-        let urls = categories.flatMap { items[$0.id] ?? [] }.map(\.url)
-        let sizes = Dictionary(uniqueKeysWithValues: categories.flatMap { items[$0.id] ?? [] }.map { ($0.url, $0.size) })
+        let urls = picked.map(\.url)
+        let sizes = Dictionary(picked.map { ($0.url, $0.size) }, uniquingKeysWith: { a, _ in a })
         isScanning = true
         Task {
             let result = await Task.detached(priority: .userInitiated) { Trash.move(urls) }.value
@@ -130,7 +215,7 @@ final class JunkViewModel: ObservableObject {
             }
             self.failures = blocked + result.failed
             self.lastResult = "Moved \(formatBytes(freed)) to the Trash. Empty the Trash to free the space."
-            self.selected = []
+            self.chosen.subtract(moved)
             self.isScanning = false
         }
     }
@@ -145,6 +230,10 @@ struct JunkCleanerView: View {
             if !model.hasScanned && !model.isScanning {
                 intro
             } else {
+                TextField("Filter items, e.g. Spotify or Xcode", text: $model.search)
+                    .textFieldStyle(.roundedBorder)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
                 List {
                     ForEach(JunkCategory.all) { category in
                         categoryRow(category)
@@ -186,33 +275,20 @@ struct JunkCleanerView: View {
 
     private func categoryRow(_ category: JunkCategory) -> some View {
         let items = model.items[category.id] ?? []
-        let isOn = Binding(
-            get: { model.selected.contains(category.id) },
-            set: { on in
-                if on { model.selected.insert(category.id) } else { model.selected.remove(category.id) }
-            })
+        let visible = model.visibleItems(category)
         let isExpanded = Binding(
-            get: { model.expanded.contains(category.id) },
+            get: { model.expanded.contains(category.id) || (!model.search.isEmpty && !visible.isEmpty) },
             set: { on in
                 if on { model.expanded.insert(category.id) } else { model.expanded.remove(category.id) }
             })
         return DisclosureGroup(isExpanded: isExpanded) {
-            ForEach(items.prefix(100)) { item in
-                HStack {
-                    Text(item.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
-                    Spacer()
-                    Text(formatBytes(item.size)).monospacedDigit().foregroundStyle(.secondary)
-                }
-                .contextMenu {
-                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
-                }
-            }
-            if items.count > 100 {
-                Text("and \(items.count - 100) more…").foregroundStyle(.secondary)
+            ForEach(visible) { item in
+                itemRow(item)
             }
         } label: {
             HStack(spacing: 10) {
-                Toggle("", isOn: isOn).labelsHidden().disabled(items.isEmpty)
+                CheckBox(state: model.state(of: category), disabled: items.isEmpty) { model.toggle(category) }
+                    .help("Select or clear every item in this category")
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(Theme.tileGradient(JunkCategory.all.firstIndex(of: category) ?? 0))
                     .frame(width: 32, height: 32)
@@ -221,12 +297,36 @@ struct JunkCleanerView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(category.title).font(.headline)
                     Text(category.detail).font(.caption).foregroundStyle(.secondary)
+                    if !items.isEmpty {
+                        let picked = items.filter { model.chosen.contains($0.url) }.count
+                        Text("\(picked) of \(items.count) items selected · click the arrow to choose")
+                            .font(.caption2).foregroundStyle(SidebarSection.junk.color)
+                    }
                 }
                 Spacer()
                 Pill(text: model.isScanning && items.isEmpty ? "…" : formatBytes(model.size(of: category)),
                      color: items.isEmpty ? .secondary : SidebarSection.junk.color)
             }
             .padding(.vertical, 4)
+        }
+    }
+
+    private func itemRow(_ item: JunkItem) -> some View {
+        HStack(spacing: 8) {
+            CheckBox(state: model.chosen.contains(item.url) ? .all : .none) { model.toggle(item) }
+            Image(nsImage: NSWorkspace.shared.icon(forFile: (item.appURL ?? item.url).path))
+                .resizable().frame(width: 18, height: 18)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(item.title).lineLimit(1).truncationMode(.middle)
+                if item.appName != nil {
+                    Text(item.name).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer()
+            Text(formatBytes(item.size)).monospacedDigit().foregroundStyle(.secondary)
+        }
+        .contextMenu {
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
         }
     }
 
@@ -238,7 +338,7 @@ struct JunkCleanerView: View {
             } else if let result = model.lastResult {
                 Label(result, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             } else {
-                Text("Selected: ") + Text(formatBytes(model.selectedSize)).bold().foregroundColor(SidebarSection.junk.color)
+                Text("\(model.selectedCount) items selected: ") + Text(formatBytes(model.selectedSize)).bold().foregroundColor(SidebarSection.junk.color)
             }
             Spacer()
             Button {
