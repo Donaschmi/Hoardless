@@ -1,6 +1,15 @@
 import SwiftUI
 import AppKit
 
+/// Where a junk category finds its items, besides plain folder contents.
+enum JunkSource: Hashable {
+    /// Files under the given folders (relative to home) with one of the extensions (any when empty),
+    /// not changed or opened for `olderThanDays` days and at least `minSize` bytes.
+    case files(in: [String], extensions: Set<String>, olderThanDays: Int, minSize: Int64, maxDepth: Int)
+    /// Folders with this exact name anywhere under the given folders, e.g. node_modules in your projects.
+    case foldersNamed(String, under: [String], maxDepth: Int)
+}
+
 /// A known kind of junk: folders whose *contents* are safe to remove (apps recreate them as needed).
 struct JunkCategory: Identifiable, Hashable {
     let id: String
@@ -14,6 +23,12 @@ struct JunkCategory: Identifiable, Hashable {
     let recommended: Bool
     /// Bundle ID of an app that must be quit before cleaning.
     var requiresQuit: String? = nil
+    /// A search instead of (or in addition to) plain folder contents.
+    var source: JunkSource? = nil
+    /// Child names skipped in `folders` (because another category shows them).
+    var excluding: Set<String> = []
+    /// Group heading in the list.
+    var group: String = "System junk"
 
     var urls: [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -23,46 +38,188 @@ struct JunkCategory: Identifiable, Hashable {
     static let all: [JunkCategory] = [
         JunkCategory(id: "caches", title: "App caches",
                      detail: "Temporary files apps keep to load faster. Apps rebuild them. Quit apps first for best results.",
-                     icon: "shippingbox", folders: ["Library/Caches"], recommended: true),
+                     icon: "shippingbox", folders: ["Library/Caches"], recommended: true,
+                     excluding: ["Homebrew", "pip", "Yarn", "com.apple.dt.Xcode"]),
         JunkCategory(id: "logs", title: "Log files",
                      detail: "Diagnostic logs written by apps.",
                      icon: "doc.text", folders: ["Library/Logs"], recommended: true),
         JunkCategory(id: "xcode-derived", title: "Xcode build data",
                      detail: "DerivedData: intermediate build products. Xcode rebuilds them on the next build.",
-                     icon: "hammer", folders: ["Library/Developer/Xcode/DerivedData"], recommended: true),
+                     icon: "hammer", folders: ["Library/Developer/Xcode/DerivedData"], recommended: true,
+                     group: "Developer"),
         JunkCategory(id: "xcode-device", title: "Old iOS device support",
                      detail: "Debug symbols for iOS versions of devices you connected. Re-downloaded when you connect that device again.",
                      icon: "iphone", folders: ["Library/Developer/Xcode/iOS DeviceSupport",
-                                               "Library/Developer/Xcode/watchOS DeviceSupport"], recommended: false),
+                                               "Library/Developer/Xcode/watchOS DeviceSupport"], recommended: false,
+                     group: "Developer"),
         JunkCategory(id: "simulator-caches", title: "Simulator caches",
                      detail: "Caches of the iOS Simulator.",
-                     icon: "ipad.and.iphone", folders: ["Library/Developer/CoreSimulator/Caches"], recommended: true),
+                     icon: "ipad.and.iphone", folders: ["Library/Developer/CoreSimulator/Caches"], recommended: true,
+                     group: "Developer"),
+        JunkCategory(id: "simulators", title: "iOS Simulator devices",
+                     detail: "Each simulated iPhone or iPad with its apps and data. Xcode can create them again; their content is lost.",
+                     icon: "iphone.gen3", folders: ["Library/Developer/CoreSimulator/Devices"], recommended: false,
+                     requiresQuit: "com.apple.iphonesimulator", excluding: ["device_set.plist"], group: "Developer"),
         JunkCategory(id: "dev-caches", title: "Developer package caches",
-                     detail: "Downloaded packages for npm, Gradle, CocoaPods and Cargo. Re-downloaded when needed.",
-                     icon: "cube.box", folders: [".npm/_cacache", ".gradle/caches", ".cocoapods/repos", ".cargo/registry/cache"],
-                     recommended: false),
+                     detail: "Downloaded packages for Homebrew, pip, Yarn, npm, Gradle, CocoaPods and Cargo. Re-downloaded when needed.",
+                     icon: "cube.box", folders: ["Library/Caches/Homebrew", "Library/Caches/pip", "Library/Caches/Yarn",
+                                                 ".npm/_cacache", ".gradle/caches", ".cocoapods/repos",
+                                                 ".cargo/registry/cache", ".cache/pip"],
+                     recommended: false, group: "Developer"),
+        JunkCategory(id: "node-modules", title: "node_modules folders",
+                     detail: "Installed JavaScript packages in your projects. Run npm install (or yarn) to get them back.",
+                     icon: "shippingbox.and.arrow.backward", folders: [], recommended: false,
+                     source: .foldersNamed("node_modules", under: [""], maxDepth: 7), group: "Developer"),
+        JunkCategory(id: "ios-backups", title: "iPhone and iPad backups",
+                     detail: "Local backups made by Finder. Delete only backups of devices you no longer have, or that are also in iCloud. Needs Full Disk Access.",
+                     icon: "externaldrive.badge.timemachine", folders: ["Library/Application Support/MobileSync/Backup"],
+                     recommended: false, group: "Developer"),
         JunkCategory(id: "docker", title: "Docker Desktop disk image",
                      detail: "Docker.raw holds ALL your Docker images, containers and volumes. Removing it gives you a fresh, empty Docker. Docker Desktop must be quit first.",
                      icon: "shippingbox.circle",
                      folders: ["Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw"],
-                     recommended: false, requiresQuit: "com.docker.docker"),
+                     recommended: false, requiresQuit: "com.docker.docker", group: "Developer"),
+        JunkCategory(id: "installers", title: "Installers and disk images",
+                     detail: "Leftover .dmg, .pkg, .xip and .iso files in Downloads and on the Desktop. Once an app is installed, you rarely need these.",
+                     icon: "opticaldiscdrive", folders: [], recommended: false,
+                     source: .files(in: ["Downloads", "Desktop"], extensions: ["dmg", "pkg", "mpkg", "xip", "iso"],
+                                    olderThanDays: 0, minSize: 0, maxDepth: 3),
+                     group: "Downloads"),
+        JunkCategory(id: "old-downloads", title: "Downloads not used for 3 months",
+                     detail: "Files in your Downloads folder you haven't opened or changed in 90 days, biggest first.",
+                     icon: "arrow.down.circle", folders: [], recommended: false,
+                     source: .files(in: ["Downloads"], extensions: [], olderThanDays: 90, minSize: 0, maxDepth: 4),
+                     group: "Downloads"),
+        JunkCategory(id: "mail-downloads", title: "Mail attachments you opened",
+                     detail: "Copies Mail saves when you open an attachment. The originals stay in your emails.",
+                     icon: "envelope", folders: ["Library/Containers/com.apple.mail/Data/Library/Mail Downloads",
+                                                 "Library/Mail Downloads"],
+                     recommended: false, group: "Mail & Messages"),
+        JunkCategory(id: "messages-attachments", title: "Old Messages attachments",
+                     detail: "Photos, videos and files sent in Messages more than a year ago, over 1 MB. They disappear from those conversations. Needs Full Disk Access.",
+                     icon: "message", folders: [], recommended: false,
+                     source: .files(in: ["Library/Messages/Attachments"], extensions: [], olderThanDays: 365,
+                                    minSize: 1_000_000, maxDepth: 6),
+                     group: "Mail & Messages"),
     ]
+
+    static var groups: [String] {
+        var seen: [String] = []
+        for category in all where !seen.contains(category.group) { seen.append(category.group) }
+        return seen
+    }
+
+    /// Finds this category's items. Runs on a background thread.
+    func findItems() -> [JunkItem] {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser
+        var list: [JunkItem] = []
+        for folder in urls {
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: folder.path, isDirectory: &isDir) else { continue }
+            let children = isDir.boolValue
+                ? ((try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: [])) ?? [])
+                : [folder]
+            for child in children where !excluding.contains(child.lastPathComponent) {
+                let size = allocatedSize(of: child)
+                if size > 0 { list.append(JunkItem.make(url: child, size: size)) }
+            }
+        }
+        switch source {
+        case .files(let roots, let extensions, let days, let minSize, let maxDepth):
+            let cutoff = Date().addingTimeInterval(-Double(days) * 86_400)
+            for root in roots {
+                let rootURL = home.appendingPathComponent(root)
+                let found = FileCollector.collect(in: rootURL, minSize: max(minSize, 1), cancel: CancelFlag()) { _ in }
+                for file in found {
+                    let depth = file.url.pathComponents.count - rootURL.pathComponents.count
+                    guard depth <= maxDepth else { continue }
+                    if !extensions.isEmpty && !extensions.contains(file.url.pathExtension.lowercased()) { continue }
+                    if days > 0 && file.lastUsed > cutoff { continue }
+                    list.append(JunkItem(url: file.url, size: file.size,
+                                         label: file.name, detail: file.folder))
+                }
+            }
+        case .foldersNamed(let name, let roots, let maxDepth):
+            for root in roots {
+                let rootURL = root.isEmpty ? home : home.appendingPathComponent(root)
+                for url in findFolders(named: name, in: rootURL, maxDepth: maxDepth) {
+                    let size = allocatedSize(of: url)
+                    guard size > 0 else { continue }
+                    let project = url.deletingLastPathComponent()
+                    list.append(JunkItem(url: url, size: size, label: project.lastPathComponent,
+                                         detail: project.path.replacingOccurrences(of: home.path, with: "~")))
+                }
+            }
+        case nil:
+            break
+        }
+        return list.sorted { $0.size > $1.size }
+    }
+
+    /// Breadth-limited search that skips Library, hidden folders and the inside of matches.
+    private func findFolders(named name: String, in root: URL, maxDepth: Int) -> [URL] {
+        let fm = FileManager.default
+        var results: [URL] = []
+        var queue: [(URL, Int)] = [(root, 0)]
+        let skip: Set<String> = ["Library", "Applications", ".Trash", "Pictures", "Music", "Movies"]
+        while !queue.isEmpty {
+            let (folder, depth) = queue.removeFirst()
+            let entries = (try? fm.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey, .isPackageKey],
+                options: [.skipsHiddenFiles])) ?? []
+            for entry in entries {
+                guard let v = try? entry.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .isPackageKey]),
+                      v.isDirectory == true, v.isSymbolicLink != true, v.isPackage != true else { continue }
+                if entry.lastPathComponent == name {
+                    results.append(entry)
+                } else if depth < maxDepth && !(depth == 0 && skip.contains(entry.lastPathComponent)) {
+                    queue.append((entry, depth + 1))
+                }
+            }
+        }
+        return results
+    }
 }
 
 struct JunkItem: Identifiable, Sendable {
     let url: URL
     let size: Int64
+    /// A friendlier name than the file name, e.g. a simulator's device name.
+    var label: String? = nil
+    /// Second line under the name, e.g. where the item is.
+    var detail: String? = nil
     /// The installed app this item belongs to, found from a bundle-ID folder name like com.spotify.client.
     var appName: String? = nil
     var appURL: URL? = nil
 
     var id: URL { url }
     var name: String { url.lastPathComponent }
-    var title: String { appName ?? name }
+    var title: String { label ?? appName ?? name }
+    var subtitle: String? { detail ?? (title != name ? name : nil) }
 
-    /// Looks up the app that owns a folder named after its bundle ID.
+    /// Builds an item, naming simulator devices and device backups and finding the app behind bundle-ID folders.
     static func make(url: URL, size: Int64) -> JunkItem {
         var item = JunkItem(url: url, size: size)
+        // iOS Simulator device folder.
+        if let plist = NSDictionary(contentsOf: url.appendingPathComponent("device.plist")),
+           let name = plist["name"] as? String {
+            let runtime = (plist["runtime"] as? String)?
+                .replacingOccurrences(of: "com.apple.CoreSimulator.SimRuntime.", with: "")
+                .replacingOccurrences(of: "-", with: " ")
+            item.label = name
+            item.detail = [runtime, url.lastPathComponent].compactMap { $0 }.joined(separator: " · ")
+            return item
+        }
+        // Finder (MobileSync) device backup.
+        if let info = NSDictionary(contentsOf: url.appendingPathComponent("Info.plist")),
+           let device = info["Device Name"] as? String {
+            item.label = "Backup of \(device)"
+            if let date = info["Last Backup Date"] as? Date {
+                item.detail = "Last backed up " + date.formatted(date: .abbreviated, time: .omitted)
+            }
+            return item
+        }
         let name = url.deletingPathExtension().lastPathComponent
         if name.contains("."), let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: name) {
             item.appURL = app
@@ -162,21 +319,11 @@ final class JunkViewModel: ObservableObject {
         Task {
             let found = await Task.detached(priority: .userInitiated) { () -> [String: [JunkItem]] in
                 var found: [String: [JunkItem]] = [:]
-                for category in JunkCategory.all {
-                    var list: [JunkItem] = []
-                    for folder in category.urls {
-                        var isDir: ObjCBool = false
-                        guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDir) else { continue }
-                        let children = isDir.boolValue
-                            ? ((try? FileManager.default.contentsOfDirectory(
-                                at: folder, includingPropertiesForKeys: nil, options: [])) ?? [])
-                            : [folder]
-                        for child in children {
-                            let size = allocatedSize(of: child)
-                            if size > 0 { list.append(JunkItem.make(url: child, size: size)) }
-                        }
-                    }
-                    found[category.id] = list.sorted { $0.size > $1.size }
+                let lock = NSLock()
+                let categories = JunkCategory.all
+                DispatchQueue.concurrentPerform(iterations: categories.count) { index in
+                    let list = categories[index].findItems()
+                    lock.lock(); found[categories[index].id] = list; lock.unlock()
                 }
                 return found
             }.value
@@ -235,8 +382,14 @@ struct JunkCleanerView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                 List {
-                    ForEach(JunkCategory.all) { category in
-                        categoryRow(category)
+                    ForEach(JunkCategory.groups, id: \.self) { group in
+                        Section {
+                            ForEach(JunkCategory.all.filter { $0.group == group }) { category in
+                                categoryRow(category)
+                            }
+                        } header: {
+                            Text(group).font(.headline).foregroundStyle(SidebarSection.junk.color)
+                        }
                     }
                     if !model.failures.isEmpty {
                         Section("Some items could not be moved (\(model.failures.count))") {
@@ -318,8 +471,8 @@ struct JunkCleanerView: View {
                 .resizable().frame(width: 18, height: 18)
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.title).lineLimit(1).truncationMode(.middle)
-                if item.appName != nil {
-                    Text(item.name).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                if let subtitle = item.subtitle {
+                    Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
             }
             Spacer()
