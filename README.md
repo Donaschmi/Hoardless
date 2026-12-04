@@ -25,11 +25,11 @@ Hoardless is a native macOS app in the spirit of CleanMyMac, DaisyDisk and Grand
 <table>
   <tr>
     <td align="center" width="50%"><img src="docs/screenshot-junk.png" alt="Junk Cleaner"><br><b>Junk Cleaner</b>: pick whole categories or single items</td>
-    <td align="center" width="50%"><img src="docs/screenshot-history.png" alt="Cleanup History"><br><b>Cleanup History</b>: everything removed, with Put Back</td>
+    <td align="center" width="50%"><img src="docs/screenshot-large.png" alt="Large &amp; Old Files"><br><b>Large &amp; Old Files</b>: big files you haven't touched in a while</td>
   </tr>
   <tr>
+    <td align="center" width="50%"><img src="docs/screenshot-history.png" alt="Cleanup History"><br><b>Cleanup History</b>: everything removed, with Put Back</td>
     <td align="center" width="50%"><img src="docs/screenshot-widget.png" width="346" alt="Hoardless menu bar panel"><br><b>Menu bar</b>: free space and a quick junk check</td>
-    <td></td>
   </tr>
 </table>
 
