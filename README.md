@@ -62,12 +62,26 @@ Hoardless is built to be hard to misuse:
 
 Hoardless isn't on the App Store. You can either:
 
-- **Download a release:** grab `Hoardless.dmg` (or `.zip`) from [Releases](https://github.com/Donaschmi/Hoardless/releases), open it and move `Hoardless.app` to Applications. Unsigned builds need **right-click › Open** the first time.
+- **Download a release:** grab `Hoardless.dmg` (or `.zip`) from [Releases](https://github.com/Donaschmi/Hoardless/releases), open it and move `Hoardless.app` to Applications. See [Opening the app the first time](#opening-the-app-the-first-time).
 - **Build it yourself** (below). It takes about a minute.
 
 Then give Hoardless **Full Disk Access** in System Settings › Privacy & Security for complete results. Without it, some protected folders (Mail, Messages, iPhone backups) show a lock and count as empty.
 
 **Requirements:** macOS 13 Ventura or later. Apple silicon and Intel.
+
+### Opening the app the first time
+
+Hoardless is free and isn't signed with a paid Apple Developer ID, so macOS warns that it can't check it for malware. The code is all here, and every release is built by GitHub Actions from this repository. To open it once:
+
+- **macOS 15 Sequoia and later:** open Hoardless, click **Done** on the warning, then go to System Settings › Privacy & Security, scroll down and click **Open Anyway**.
+- **macOS 13–14:** right-click Hoardless in Applications, choose **Open**, then **Open** again.
+- **If macOS says the app "is damaged"**, or you prefer the Terminal, remove the download quarantine flag:
+
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/Hoardless.app
+  ```
+
+After that it opens normally, including after updates you install the same way.
 
 ## Build from source
 
@@ -131,7 +145,6 @@ No. Once you empty the Trash, the data is gone, unless you have a Time Machine b
 
 ## Roadmap
 
-- Signed and notarized releases
 - Exclusion list for folders you never want touched
 - Smarter Downloads cleanup (already-installed `.dmg`s)
 - Localization

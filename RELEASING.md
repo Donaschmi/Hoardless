@@ -20,7 +20,7 @@ You can also publish by pushing a tag (`git tag v0.4.0 && git push origin v0.4.0
 
 ## Signing and notarization
 
-Without an Apple Developer account, releases are ad-hoc signed and people need right-click › Open the first time. To ship builds that open normally, add these repository secrets (Settings › Secrets and variables › Actions):
+Hoardless is distributed outside the App Store and releases are ad-hoc signed, with no paid Apple Developer account. The release notes and the README explain how to open the app the first time (Open Anyway in Privacy & Security, right-click › Open, or `xattr -dr com.apple.quarantine`). If you ever want builds that open without a warning, add these repository secrets (Settings › Secrets and variables › Actions):
 
 | Secret | What it is |
 |---|---|

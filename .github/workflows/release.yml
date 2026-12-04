@@ -8,7 +8,7 @@ name: Release
 # and can be started by hand from the Actions tab.
 #
 # Release notes come from the matching section of CHANGELOG.md (GitHub's generated notes otherwise).
-# Without the signing secrets the app is ad-hoc signed: people right-click › Open it the first time.
+# Without the signing secrets (the default) the app is ad-hoc signed; the notes explain how to open it.
 
 on:
   push:
@@ -120,7 +120,12 @@ jobs:
             echo "### Install"
             echo "Download **Hoardless.dmg**, open it and drag Hoardless to Applications."
             if [ "$HAS_SIGNING" != "true" ]; then
-              echo "This build isn't notarized by Apple: the first time, right-click Hoardless › Open › Open."
+              echo
+              echo "Hoardless isn't signed with a paid Apple Developer ID, so macOS warns the first time you open it:"
+              echo
+              echo "- **macOS 15 and later:** open it, click Done, then System Settings › Privacy & Security › **Open Anyway**."
+              echo "- **macOS 13–14:** right-click Hoardless › **Open** › **Open**."
+              echo '- **"App is damaged"?** Run `xattr -dr com.apple.quarantine /Applications/Hoardless.app` in Terminal.'
             fi
             echo
             echo "Requires macOS 13 Ventura or later, Apple silicon or Intel."
