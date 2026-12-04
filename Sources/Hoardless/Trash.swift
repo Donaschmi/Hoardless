@@ -18,6 +18,7 @@ enum Trash {
             home + "/.Trash",
         ]
         if exact.contains(path) { return true }
+        if path == Bundle.main.bundleURL.standardizedFileURL.path { return true }
         if path.hasPrefix("/System/") || path.hasPrefix("/usr/") || path.hasPrefix("/bin/") || path.hasPrefix("/sbin/") {
             return true
         }

@@ -7,8 +7,11 @@ struct JunkCategory: Identifiable, Hashable {
     let title: String
     let detail: String
     let icon: String
-    /// Folders whose contents are cleaned. The folders themselves are kept.
+    /// Paths relative to the home folder. For a folder its contents are cleaned and the folder kept;
+    /// a file is offered as a whole.
     let folders: [String]
+    /// Bundle ID of an app that must be quit before cleaning.
+    var requiresQuit: String? = nil
     /// Selected by default after a scan.
     let recommended: Bool
 
@@ -38,6 +41,11 @@ struct JunkCategory: Identifiable, Hashable {
                      detail: "Downloaded packages for npm, Gradle, CocoaPods and Cargo. Re-downloaded when needed.",
                      icon: "cube.box", folders: [".npm/_cacache", ".gradle/caches", ".cocoapods/repos", ".cargo/registry/cache"],
                      recommended: false),
+        JunkCategory(id: "docker", title: "Docker Desktop disk image",
+                     detail: "Docker.raw holds ALL your Docker images, containers and volumes. Removing it gives you a fresh, empty Docker. Docker Desktop must be quit first.",
+                     icon: "shippingbox.circle",
+                     folders: ["Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw"],
+                     recommended: false, requiresQuit: "com.docker.docker"),
     ]
 }
 
@@ -75,8 +83,12 @@ final class JunkViewModel: ObservableObject {
                 for category in JunkCategory.all {
                     var list: [JunkItem] = []
                     for folder in category.urls {
-                        let children = (try? FileManager.default.contentsOfDirectory(
-                            at: folder, includingPropertiesForKeys: nil, options: [])) ?? []
+                        var isDir: ObjCBool = false
+                        guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDir) else { continue }
+                        let children = isDir.boolValue
+                            ? ((try? FileManager.default.contentsOfDirectory(
+                                at: folder, includingPropertiesForKeys: nil, options: [])) ?? [])
+                            : [folder]
                         for child in children {
                             let size = allocatedSize(of: child)
                             if size > 0 { list.append(JunkItem(url: child, size: size)) }
@@ -94,7 +106,18 @@ final class JunkViewModel: ObservableObject {
     }
 
     func clean() {
-        let categories = JunkCategory.all.filter { selected.contains($0.id) }
+        var blocked: [Trash.Failure] = []
+        let categories = JunkCategory.all.filter { category in
+            guard selected.contains(category.id) else { return false }
+            if let bundleID = category.requiresQuit,
+               !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
+                blocked += (items[category.id] ?? []).map {
+                    Trash.Failure(url: $0.url, message: "Quit the app that uses this first, then clean again.")
+                }
+                return false
+            }
+            return true
+        }
         let urls = categories.flatMap { items[$0.id] ?? [] }.map(\.url)
         let sizes = Dictionary(uniqueKeysWithValues: categories.flatMap { items[$0.id] ?? [] }.map { ($0.url, $0.size) })
         isScanning = true
@@ -105,7 +128,7 @@ final class JunkViewModel: ObservableObject {
             for key in self.items.keys {
                 self.items[key]?.removeAll { moved.contains($0.url) }
             }
-            self.failures = result.failed
+            self.failures = blocked + result.failed
             self.lastResult = "Moved \(formatBytes(freed)) to the Trash. Empty the Trash to free the space."
             self.selected = []
             self.isScanning = false

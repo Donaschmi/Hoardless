@@ -52,8 +52,13 @@ final class ExplorerViewModel: ObservableObject {
 
         // Detached so the scan runs off the main thread; cancelled explicitly in stop().
         let work = Task.detached(priority: .userInitiated) { () -> FileNode? in
-            let node = DiskScanner(onProgress: report).scan(url)
-            return Task.isCancelled ? nil : node
+            let scanner = DiskScanner(onProgress: report)
+            let node = await withTaskCancellationHandler {
+                scanner.scan(url)
+            } onCancel: {
+                scanner.cancel()
+            }
+            return scanner.isCancelled ? nil : node
         }
         scanWork = work
 
