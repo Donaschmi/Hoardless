@@ -43,8 +43,8 @@ final class ExplorerViewModel: ObservableObject {
         currentPath = url.path
         failures = []
 
-        let report: @Sendable (Int, String) -> Void = { [weak self] count, path in
-            Task { @MainActor in
+        let report: @Sendable (Int, String) -> Void = { count, path in
+            Task { @MainActor [weak self] in
                 self?.filesScanned = count
                 self?.currentPath = path
             }

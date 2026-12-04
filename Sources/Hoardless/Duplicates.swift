@@ -105,8 +105,8 @@ final class DuplicatesViewModel: ObservableObject {
         selection = []
         let folder = self.folder
         let minSize = self.minSize
-        let report: @Sendable (String) -> Void = { [weak self] text in
-            Task { @MainActor in self?.status = text }
+        let report: @Sendable (String) -> Void = { text in
+            Task { @MainActor [weak self] in self?.status = text }
         }
         Task {
             let found = await Task.detached(priority: .userInitiated) {

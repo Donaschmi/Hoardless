@@ -10,10 +10,10 @@ struct JunkCategory: Identifiable, Hashable {
     /// Paths relative to the home folder. For a folder its contents are cleaned and the folder kept;
     /// a file is offered as a whole.
     let folders: [String]
-    /// Bundle ID of an app that must be quit before cleaning.
-    var requiresQuit: String? = nil
     /// Selected by default after a scan.
     let recommended: Bool
+    /// Bundle ID of an app that must be quit before cleaning.
+    var requiresQuit: String? = nil
 
     var urls: [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
