@@ -146,7 +146,8 @@ final class DuplicatesViewModel: ObservableObject {
                 allowed.append(contentsOf: chosen)
             }
         }
-        let result = Trash.move(allowed)
+        let sizes = Dictionary(groups.flatMap(\.files).map { ($0.url, $0.size) }, uniquingKeysWith: { a, _ in a })
+        let result = Trash.move(allowed, sizes: sizes, reason: "Duplicates")
         let moved = Set(result.moved)
         groups = groups.compactMap { group in
             var g = group

@@ -31,24 +31,31 @@ enum Trash {
         var id: URL { url }
     }
 
-    /// Moves the given items to the Trash. Returns the URLs that were moved and the ones that failed.
-    static func move(_ urls: [URL]) -> (moved: [URL], failed: [Failure]) {
+    /// Moves the given items to the Trash and records them in the cleanup history.
+    /// `sizes` (when known) are saved with the history. Returns the URLs that were moved and the ones that failed.
+    static func move(_ urls: [URL], sizes: [URL: Int64] = [:], reason: String = "") -> (moved: [URL], failed: [Failure]) {
         var moved: [URL] = []
         var failed: [Failure] = []
+        var records: [HistoryEntry] = []
         for url in urls {
             if isProtected(url) {
                 failed.append(Failure(url: url, message: "Protected folder, skipped for safety."))
                 continue
             }
             do {
-                try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+                var trashed: NSURL?
+                try FileManager.default.trashItem(at: url, resultingItemURL: &trashed)
                 moved.append(url)
+                records.append(HistoryEntry(original: url, trashed: trashed as URL?,
+                                            size: sizes[url] ?? 0, reason: reason))
             } catch {
                 failed.append(Failure(url: url, message: error.localizedDescription))
             }
         }
         if !moved.isEmpty {
-            DispatchQueue.main.async {
+            let entries = records
+            Task { @MainActor in
+                HistoryStore.shared.add(entries)
                 NotificationCenter.default.post(name: .hoardlessDidTrash, object: nil)
             }
         }

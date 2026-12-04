@@ -354,7 +354,7 @@ final class JunkViewModel: ObservableObject {
         let sizes = Dictionary(picked.map { ($0.url, $0.size) }, uniquingKeysWith: { a, _ in a })
         isScanning = true
         Task {
-            let result = await Task.detached(priority: .userInitiated) { Trash.move(urls) }.value
+            let result = await Task.detached(priority: .userInitiated) { Trash.move(urls, sizes: sizes, reason: "Junk Cleaner") }.value
             let freed = result.moved.reduce(Int64(0)) { $0 + (sizes[$1] ?? 0) }
             let moved = Set(result.moved)
             for key in self.items.keys {

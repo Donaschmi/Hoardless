@@ -6,6 +6,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     case duplicates = "Duplicates"
     case junk = "Junk Cleaner"
     case uninstaller = "App Uninstaller"
+    case history = "Cleanup History"
 
     var id: String { rawValue }
 
@@ -16,6 +17,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         case .duplicates: return "doc.on.doc"
         case .junk: return "sparkles"
         case .uninstaller: return "trash.square"
+        case .history: return "clock.arrow.circlepath"
         }
     }
 }
@@ -55,6 +57,7 @@ struct ContentView: View {
                     case .duplicates: DuplicatesView(model: duplicates)
                     case .junk: JunkCleanerView(model: junk)
                     case .uninstaller: UninstallerView(model: uninstaller)
+                    case .history: HistoryView()
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

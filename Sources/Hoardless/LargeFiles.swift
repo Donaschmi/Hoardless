@@ -54,7 +54,8 @@ final class LargeFilesViewModel: ObservableObject {
     }
 
     func trash(_ ids: Set<URL>) {
-        let result = Trash.move(Array(ids))
+        let sizes = Dictionary(files.map { ($0.url, $0.size) }, uniquingKeysWith: { a, _ in a })
+        let result = Trash.move(Array(ids), sizes: sizes, reason: "Large & Old Files")
         let moved = Set(result.moved)
         files.removeAll { moved.contains($0.url) }
         failures = result.failed

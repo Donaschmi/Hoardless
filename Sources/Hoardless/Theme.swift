@@ -48,6 +48,7 @@ extension SidebarSection {
         case .duplicates: return [Color(hex: 0xB59CFF), Color(hex: 0x6E4DE8)]
         case .junk: return [Color(hex: 0xFF8FC7), Color(hex: 0xE0408A)]
         case .uninstaller: return [Color(hex: 0x8FB8FF), Color(hex: 0x3A62E8)]
+        case .history: return [Color(hex: 0x9BE88A), Color(hex: 0x2FA84F)]
         }
     }
 
@@ -64,6 +65,7 @@ extension SidebarSection {
         case .duplicates: return "Identical copies of the same file."
         case .junk: return "Caches, logs and build leftovers that apps recreate."
         case .uninstaller: return "Remove apps together with their leftovers."
+        case .history: return "Everything Hoardless removed, with one-click restore."
         }
     }
 }
