@@ -38,7 +38,7 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       release: ${{ steps.exists.outputs.release }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Read version
         id: version
@@ -78,7 +78,7 @@ jobs:
       TAG: ${{ needs.check.outputs.tag }}
       HAS_SIGNING: ${{ secrets.DEVELOPER_ID != '' && secrets.MACOS_CERTIFICATE != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build universal app
         run: UNIVERSAL=1 ./scripts/build-app.sh
