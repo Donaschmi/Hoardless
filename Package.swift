@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "StorageCleaner",
+    name: "Hoardless",
     platforms: [.macOS(.v13)],
     targets: [
         .executableTarget(
-            name: "StorageCleaner",
-            path: "Sources/StorageCleaner"
+            name: "Hoardless",
+            path: "Sources/Hoardless"
         )
     ]
 )

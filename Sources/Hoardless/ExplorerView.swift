@@ -66,7 +66,7 @@ struct ExplorerView: View {
                 Button("Scan Home Folder") { model.scanHome() }.buttonStyle(.borderedProminent)
                 Button("Choose Folder…") { model.chooseFolder() }
             }
-            Text("Tip: give StorageCleaner Full Disk Access in System Settings › Privacy & Security for complete results.")
+            Text("Tip: give Hoardless Full Disk Access in System Settings › Privacy & Security for complete results.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding()

@@ -55,7 +55,7 @@ struct VolumeUsageView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onAppear(perform: refresh)
-        .onReceive(NotificationCenter.default.publisher(for: .storageCleanerDidTrash)) { _ in refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: .hoardlessDidTrash)) { _ in refresh() }
     }
 
     private func refresh() {
@@ -68,7 +68,7 @@ struct VolumeUsageView: View {
 }
 
 extension Notification.Name {
-    static let storageCleanerDidTrash = Notification.Name("storageCleanerDidTrash")
+    static let hoardlessDidTrash = Notification.Name("hoardlessDidTrash")
 }
 
 func formatBytes(_ bytes: Int64) -> String {

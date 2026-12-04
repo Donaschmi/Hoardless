@@ -14,5 +14,5 @@ jobs:
         run: ./scripts/build-app.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: StorageCleaner.app
-          path: build/StorageCleaner.app
+          name: Hoardless.app
+          path: build/Hoardless.app

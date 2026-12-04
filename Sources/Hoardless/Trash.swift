@@ -1,6 +1,6 @@
 import Foundation
 
-/// Everything StorageCleaner deletes goes to the Trash, so it can always be put back.
+/// Everything Hoardless deletes goes to the Trash, so it can always be put back.
 enum Trash {
     /// Folders that must never be trashed as a whole.
     static func isProtected(_ url: URL) -> Bool {
@@ -48,7 +48,7 @@ enum Trash {
         }
         if !moved.isEmpty {
             DispatchQueue.main.async {
-                NotificationCenter.default.post(name: .storageCleanerDidTrash, object: nil)
+                NotificationCenter.default.post(name: .hoardlessDidTrash, object: nil)
             }
         }
         return (moved, failed)

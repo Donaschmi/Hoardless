@@ -12,11 +12,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct StorageCleanerApp: App {
+struct HoardlessApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        WindowGroup("StorageCleaner") {
+        WindowGroup("Hoardless") {
             ContentView()
                 .frame(minWidth: 900, minHeight: 600)
         }

@@ -1,4 +1,4 @@
-# StorageCleaner
+# Hoardless
 
 A free, open-source macOS app to see what is filling your disk and clean it up.
 
@@ -14,11 +14,11 @@ macOS 13 Ventura or later, and Xcode or the Command Line Tools (`xcode-select --
 ## Run it
 
 ```sh
-git clone https://github.com/Donaschmi/StorageCleaner.git
-cd StorageCleaner
+git clone https://github.com/Donaschmi/Hoardless.git
+cd Hoardless
 swift run                    # quick run from the terminal
-./scripts/build-app.sh       # or build build/StorageCleaner.app
-open build/StorageCleaner.app
+./scripts/build-app.sh       # or build build/Hoardless.app
+open build/Hoardless.app
 ```
 
 You can also open `Package.swift` in Xcode and press Run.
