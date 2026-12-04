@@ -237,14 +237,10 @@ struct UninstallerView: View {
         if let app = model.current {
             appDetail(app)
         } else {
-            VStack(spacing: 12) {
-                if let message = model.message {
-                    Label(message, systemImage: "checkmark.circle").padding()
-                }
-                Image(systemName: "trash.square").font(.system(size: 48)).foregroundStyle(.secondary)
-                Text("Pick an app to remove it with its leftover files").foregroundStyle(.secondary)
+            EmptyState(section: .uninstaller, title: "Pick an app",
+                       message: model.message ?? "Hoardless removes it together with the settings, caches and other files it leaves behind.") {
+                EmptyView()
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -255,7 +251,8 @@ struct UninstallerView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path))
-                    .resizable().frame(width: 56, height: 56)
+                    .resizable().frame(width: 64, height: 64)
+                    .shadow(color: SidebarSection.uninstaller.color.opacity(0.35), radius: 8, y: 4)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(app.name).font(.title2).bold()
                     Text([app.version.map { "Version \($0)" }, app.bundleID].compactMap { $0 }.joined(separator: " · "))
@@ -302,7 +299,7 @@ struct UninstallerView: View {
                 }
                 Spacer()
                 Button("Uninstall (\(formatBytes(app.size + extrasSize)))…", role: .destructive) { confirm = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.trash)
                     .disabled(blocked || running || model.isFindingLeftovers)
             }
         }

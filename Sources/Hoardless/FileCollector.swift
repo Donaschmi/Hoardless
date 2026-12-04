@@ -94,7 +94,7 @@ struct FolderScanHeader: View {
             if isScanning {
                 Button("Stop") { onStop() }
             } else {
-                Button("Scan") { onScan() }.buttonStyle(.borderedProminent)
+                Button("Scan") { onScan() }.buttonStyle(GradientButtonStyle(gradient: Theme.brand, compact: true))
             }
         }
         .padding(10)
