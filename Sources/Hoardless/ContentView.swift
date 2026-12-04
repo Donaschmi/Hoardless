@@ -32,20 +32,34 @@ struct ContentView: View {
         NavigationSplitView {
             VStack(spacing: 0) {
                 List(SidebarSection.allCases, selection: $section) { item in
-                    Label(item.rawValue, systemImage: item.icon).tag(item)
+                    HStack(spacing: 10) {
+                        SectionIcon(section: item)
+                        Text(item.rawValue)
+                    }
+                    .padding(.vertical, 3)
+                    .tag(item)
                 }
                 VolumeUsageView()
                     .padding(12)
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 220)
         } detail: {
-            switch section ?? .explorer {
-            case .explorer: ExplorerView(model: explorer)
-            case .large: LargeFilesView(model: large)
-            case .duplicates: DuplicatesView(model: duplicates)
-            case .junk: JunkCleanerView(model: junk)
-            case .uninstaller: UninstallerView(model: uninstaller)
+            let current = section ?? .explorer
+            VStack(spacing: 0) {
+                ScreenHeader(section: current)
+                Divider()
+                Group {
+                    switch current {
+                    case .explorer: ExplorerView(model: explorer)
+                    case .large: LargeFilesView(model: large)
+                    case .duplicates: DuplicatesView(model: duplicates)
+                    case .junk: JunkCleanerView(model: junk)
+                    case .uninstaller: UninstallerView(model: uninstaller)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .tint(current.color)
         }
     }
 }
@@ -56,18 +70,35 @@ struct VolumeUsageView: View {
     @State private var available: Int64 = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Macintosh HD").font(.caption).foregroundStyle(.secondary)
+        let used = total > 0 ? Double(total - available) / Double(total) : 0
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: "internaldrive.fill")
+                Text("Macintosh HD").font(.caption.weight(.semibold))
+                Spacer()
+                if total > 0 { Text("\(Int((used * 100).rounded()))%").font(.caption.weight(.bold)).monospacedDigit() }
+            }
+            .foregroundStyle(.white)
             if total > 0 {
-                ProgressView(value: Double(total - available), total: Double(total))
+                SizeBar(fraction: used, colors: usageColors(used))
                 Text("\(formatBytes(available)) free of \(formatBytes(total))")
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.75))
             }
         }
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.night))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.08)))
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: .hoardlessDidTrash)) { _ in refresh() }
+    }
+
+    /// Mint while there is room, orange then red as the disk fills up.
+    private func usageColors(_ used: Double) -> [Color] {
+        if used > 0.9 { return [Color(hex: 0xFF8A65), Color(hex: 0xE5383B)] }
+        if used > 0.75 { return [Color(hex: 0xFFE27A), Color(hex: 0xF27A2E)] }
+        return [Theme.mint, Theme.teal]
     }
 
     private func refresh() {

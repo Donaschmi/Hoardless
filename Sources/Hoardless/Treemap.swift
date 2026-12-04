@@ -71,8 +71,6 @@ struct TreemapView: View {
     let onSelect: (FileNode) -> Void
     let onOpen: (FileNode) -> Void
 
-    private let palette: [Color] = [.blue, .teal, .green, .orange, .pink, .purple, .indigo, .mint, .cyan, .brown]
-
     var body: some View {
         GeometryReader { geo in
             let tiles = TreemapLayout.layout(Array(node.children.prefix(300)),
@@ -82,21 +80,31 @@ struct TreemapView: View {
                     let child = tiles[index].0
                     let rect = tiles[index].1
                     let selected = selection.contains(child.url)
-                    Rectangle()
-                        .fill(palette[index % palette.count].opacity(child.isDirectory ? 0.75 : 0.45))
-                        .overlay(Rectangle().stroke(selected ? Color.primary : Color.black.opacity(0.25),
-                                                    lineWidth: selected ? 3 : 0.5))
+                    let radius = min(8, min(rect.width, rect.height) / 4)
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .fill(Theme.tileGradient(index))
+                        .opacity(child.isDirectory ? 1 : 0.78)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                                .strokeBorder(selected ? Color.white : Color.white.opacity(0.25),
+                                              lineWidth: selected ? 3 : 0.5)
+                        )
                         .overlay(alignment: .topLeading) {
-                            if rect.width > 70 && rect.height > 30 {
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text(child.name).font(.caption).bold().lineLimit(1)
-                                    Text(formatBytes(child.size)).font(.caption2)
+                            if rect.width > 70 && rect.height > 34 {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    HStack(spacing: 3) {
+                                        if child.isDirectory { Image(systemName: "folder.fill") }
+                                        Text(child.name).lineLimit(1)
+                                    }
+                                    .font(.caption.weight(.bold))
+                                    Text(formatBytes(child.size)).font(.caption2.weight(.medium)).opacity(0.8)
                                 }
-                                .foregroundStyle(.white)
-                                .shadow(radius: 1)
-                                .padding(4)
+                                .foregroundStyle(Theme.navyDeep)
+                                .padding(6)
                             }
                         }
+                        .shadow(color: selected ? .white.opacity(0.6) : .clear, radius: 6)
+                        .padding(1.5)
                         .frame(width: max(rect.width, 0), height: max(rect.height, 0))
                         .offset(x: rect.minX, y: rect.minY)
                         .help("\(child.name) — \(formatBytes(child.size))")
@@ -105,6 +113,9 @@ struct TreemapView: View {
                 }
             }
         }
-        .clipped()
+        .padding(6)
+        .background(Theme.night)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(10)
     }
 }

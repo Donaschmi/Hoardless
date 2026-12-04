@@ -197,21 +197,18 @@ struct DuplicatesView: View {
     @ViewBuilder private var content: some View {
         if model.isScanning {
             VStack(spacing: 8) {
-                ProgressView()
+                ProgressView().controlSize(.large).tint(SidebarSection.duplicates.color)
                 Text(model.status).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !model.hasScanned {
-            VStack(spacing: 16) {
-                Image(systemName: "doc.on.doc").font(.system(size: 48)).foregroundStyle(.secondary)
-                Text("Find identical copies of files").font(.title2)
-                Text("Files are compared by their content, not their name.").foregroundStyle(.secondary)
-                Button("Scan Home Folder") { model.scan() }.buttonStyle(.borderedProminent)
+            EmptyState(section: .duplicates, title: "Find identical copies of files",
+                       message: "Files are compared by their content, not their name. One copy is always kept.") {
+                Button("Scan Home Folder") { model.scan() }.buttonStyle(.gradient(.duplicates))
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if model.groups.isEmpty {
-            Text("No duplicates found.").foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            EmptyState(section: .duplicates, title: "No duplicates found 🎉",
+                       message: "Every file in this folder is one of a kind.") { EmptyView() }
         } else {
             List {
                 ForEach(model.groups) { group in
@@ -221,9 +218,9 @@ struct DuplicatesView: View {
                         }
                     } header: {
                         HStack {
-                            Text("\(group.files.count) copies of \(group.files[0].name)")
+                            Text("\(group.files.count) copies of \(group.files[0].name)").fontWeight(.semibold)
                             Spacer()
-                            Text("\(formatBytes(group.size)) each").monospacedDigit()
+                            Pill(text: "\(formatBytes(group.wasted)) wasted", color: SidebarSection.duplicates.color)
                         }
                     }
                 }
@@ -263,6 +260,7 @@ struct DuplicatesView: View {
             Button("Select All but Oldest") { model.selectAllButOldest() }
                 .disabled(model.groups.isEmpty || model.isScanning)
             Button("Move to Trash…", role: .destructive) { confirm = true }
+                .buttonStyle(.trash)
                 .disabled(model.selection.isEmpty || model.isScanning)
         }
         .padding(10)

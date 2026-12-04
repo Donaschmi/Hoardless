@@ -76,7 +76,7 @@ struct LargeFilesView: View {
             Divider()
             if model.isScanning {
                 VStack(spacing: 8) {
-                    ProgressView()
+                    ProgressView().controlSize(.large).tint(SidebarSection.large.color)
                     Text("Looking through \(model.itemsSeen.formatted()) items…").foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -139,14 +139,20 @@ struct LargeFilesView: View {
     }
 
     private var placeholder: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "doc.badge.clock").font(.system(size: 48)).foregroundStyle(.secondary)
-            Text("Find big files you no longer use").font(.title2)
-            Text("Old downloads, disk images, videos and archives are usually the easiest space to win back.")
-                .foregroundStyle(.secondary)
-            Button("Scan Home Folder") { model.scan() }.buttonStyle(.borderedProminent)
+        EmptyState(section: .large, title: "Find big files you no longer use",
+                   message: "Old downloads, disk images, videos and archives are usually the easiest space to win back.") {
+            Button("Scan Home Folder") { model.scan() }.buttonStyle(.gradient(.large))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Warmer colors for bigger files.
+    private func sizeColor(_ size: Int64) -> Color {
+        switch size {
+        case 5_000_000_000...: return Color(hex: 0xE5383B)
+        case 1_000_000_000...: return Color(hex: 0xF2602E)
+        case 500_000_000...: return Color(hex: 0xF2A22E)
+        default: return .primary
+        }
     }
 
     private var table: some View {
@@ -159,7 +165,8 @@ struct LargeFilesView: View {
                 }
             }
             TableColumn("Size", value: \.size) { file in
-                Text(formatBytes(file.size)).monospacedDigit()
+                Text(formatBytes(file.size)).monospacedDigit().fontWeight(.semibold)
+                    .foregroundStyle(sizeColor(file.size))
             }
             .width(min: 70, ideal: 80, max: 100)
             TableColumn("Last used", value: \.lastUsed) { file in
@@ -198,6 +205,7 @@ struct LargeFilesView: View {
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(Array(selection)) }
                 .disabled(selection.isEmpty)
             Button("Move to Trash…", role: .destructive) { confirm = true }
+                .buttonStyle(.trash)
                 .disabled(selection.isEmpty)
         }
         .padding(10)

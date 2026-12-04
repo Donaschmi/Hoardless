@@ -57,26 +57,23 @@ struct ExplorerView: View {
     // MARK: States
 
     private var emptyView: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "internaldrive").font(.system(size: 48)).foregroundStyle(.secondary)
-            Text("See what is taking up space").font(.title2)
-            Text("Scan a folder to see the biggest files and folders inside it.")
-                .foregroundStyle(.secondary)
-            HStack {
-                Button("Scan Home Folder") { model.scanHome() }.buttonStyle(.borderedProminent)
-                Button("Choose Folder…") { model.chooseFolder() }
+        VStack(spacing: 0) {
+            EmptyState(section: .explorer, title: "See what is taking up space",
+                       message: "Scan a folder to see the biggest files and folders inside it, as a colorful map.") {
+                Button("Scan Home Folder") { model.scanHome() }.buttonStyle(.gradient(.explorer))
+                Button("Choose Folder…") { model.chooseFolder() }.controlSize(.large)
             }
-            Text("Tip: give Hoardless Full Disk Access in System Settings › Privacy & Security for complete results.")
+            Label("Tip: give Hoardless Full Disk Access in System Settings › Privacy & Security for complete results.",
+                  systemImage: "lightbulb.fill")
                 .font(.caption).foregroundStyle(.secondary)
+                .padding(.bottom, 20)
         }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var scanningView: some View {
         VStack(spacing: 12) {
-            ProgressView()
-            Text("Scanning… \(model.filesScanned.formatted()) items").font(.headline)
+            ProgressView().controlSize(.large).tint(SidebarSection.explorer.color)
+            Text("Scanning… \(model.filesScanned.formatted()) items").font(.title3.weight(.semibold))
             Text(model.currentPath).font(.caption).foregroundStyle(.secondary)
                 .lineLimit(1).truncationMode(.middle).frame(maxWidth: 500)
         }
@@ -119,7 +116,7 @@ struct ExplorerView: View {
                 }
             }
             Spacer()
-            Text(formatBytes(current.size)).font(.headline).monospacedDigit()
+            Pill(text: formatBytes(current.size), color: SidebarSection.explorer.color)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -127,8 +124,10 @@ struct ExplorerView: View {
 
     private func fileList(_ current: FileNode) -> some View {
         List(selection: $selection) {
-            ForEach(current.children, id: \.url) { child in
-                FileRow(node: child, parentSize: current.size).tag(child.url)
+            ForEach(current.children.indices, id: \.self) { index in
+                let child = current.children[index]
+                FileRow(node: child, parentSize: current.size, colorIndex: index)
+                    .tag(child.url)
             }
         }
         .id(model.revision)
@@ -161,6 +160,7 @@ struct ExplorerView: View {
             Spacer()
             Button("Show in Finder") { model.reveal(selected) }.disabled(selected.isEmpty)
             Button("Move to Trash…", role: .destructive) { askTrash(selected) }
+                .buttonStyle(.trash)
                 .disabled(selected.isEmpty)
         }
         .padding(10)
@@ -170,9 +170,12 @@ struct ExplorerView: View {
 struct FileRow: View {
     let node: FileNode
     let parentSize: Int64
+    var colorIndex = 0
 
     var body: some View {
-        HStack(spacing: 8) {
+        let pair = Theme.palette[colorIndex % Theme.palette.count]
+        return HStack(spacing: 8) {
+            Circle().fill(pair.1).frame(width: 8, height: 8)
             Image(nsImage: NSWorkspace.shared.icon(forFile: node.url.path))
                 .resizable().frame(width: 18, height: 18)
             Text(node.name).lineLimit(1).truncationMode(.middle)
@@ -181,7 +184,8 @@ struct FileRow: View {
                     .help("No permission to read this folder")
             }
             Spacer()
-            ProgressView(value: parentSize > 0 ? Double(node.size) / Double(parentSize) : 0)
+            SizeBar(fraction: parentSize > 0 ? Double(node.size) / Double(parentSize) : 0,
+                    colors: [pair.0, pair.1])
                 .frame(width: 120)
             Text(formatBytes(node.size))
                 .monospacedDigit()

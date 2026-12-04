@@ -178,14 +178,10 @@ struct JunkCleanerView: View {
     }
 
     private var intro: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "sparkles").font(.system(size: 48)).foregroundStyle(.secondary)
-            Text("Find junk you can safely remove").font(.title2)
-            Text("Caches, logs and developer build data that apps recreate on their own.")
-                .foregroundStyle(.secondary)
-            Button("Scan for Junk") { model.scan() }.buttonStyle(.borderedProminent)
+        EmptyState(section: .junk, title: "Find junk you can safely remove",
+                   message: "Caches, logs and developer build data that apps recreate on their own.") {
+            Button("Scan for Junk") { model.scan() }.buttonStyle(.gradient(.junk))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func categoryRow(_ category: JunkCategory) -> some View {
@@ -217,15 +213,18 @@ struct JunkCleanerView: View {
         } label: {
             HStack(spacing: 10) {
                 Toggle("", isOn: isOn).labelsHidden().disabled(items.isEmpty)
-                Image(systemName: category.icon).frame(width: 22)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Theme.tileGradient(JunkCategory.all.firstIndex(of: category) ?? 0))
+                    .frame(width: 32, height: 32)
+                    .overlay(Image(systemName: category.icon).font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.navyDeep))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(category.title).font(.headline)
                     Text(category.detail).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text(model.isScanning && items.isEmpty ? "…" : formatBytes(model.size(of: category)))
-                    .monospacedDigit()
-                    .font(.headline)
+                Pill(text: model.isScanning && items.isEmpty ? "…" : formatBytes(model.size(of: category)),
+                     color: items.isEmpty ? .secondary : SidebarSection.junk.color)
             }
             .padding(.vertical, 4)
         }
@@ -239,11 +238,15 @@ struct JunkCleanerView: View {
             } else if let result = model.lastResult {
                 Label(result, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             } else {
-                Text("Selected: \(formatBytes(model.selectedSize))")
+                Text("Selected: ") + Text(formatBytes(model.selectedSize)).bold().foregroundColor(SidebarSection.junk.color)
             }
             Spacer()
-            Button("Clean…") { confirm = true }
-                .buttonStyle(.borderedProminent)
+            Button {
+                confirm = true
+            } label: {
+                Label("Clean \(formatBytes(model.selectedSize))", systemImage: "sparkles")
+            }
+                .buttonStyle(.gradient(.junk, compact: true))
                 .disabled(model.isScanning || model.selectedSize == 0)
         }
         .padding(10)
