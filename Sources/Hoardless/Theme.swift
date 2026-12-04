@@ -49,6 +49,7 @@ extension SidebarSection {
         case .photos: return [Color(hex: 0xFFE27A), Color(hex: 0xF2A22E)]
         case .junk: return [Color(hex: 0xFF8FC7), Color(hex: 0xE0408A)]
         case .uninstaller: return [Color(hex: 0x8FB8FF), Color(hex: 0x3A62E8)]
+        case .startup: return [Color(hex: 0x7FE0F2), Color(hex: 0x1C8FB7)]
         case .history: return [Color(hex: 0x9BE88A), Color(hex: 0x2FA84F)]
         }
     }
@@ -67,6 +68,7 @@ extension SidebarSection {
         case .photos: return "Look-alike photos and screenshots, beyond exact copies."
         case .junk: return "Caches, logs and build leftovers that apps recreate."
         case .uninstaller: return "Remove apps together with their leftovers."
+        case .startup: return "Background programs that start with your Mac."
         case .history: return "Everything Hoardless removed, with one-click restore."
         }
     }
