@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security or data-loss issue privately
+    url: https://github.com/Donaschmi/Hoardless/security/advisories/new
+    about: Please don't open public issues for bugs that could remove the wrong data.
