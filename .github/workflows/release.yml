@@ -1,18 +1,81 @@
 name: Release
 
-# Push a tag like v0.2.0 to publish a release with a downloadable Hoardless.zip.
-# Without the signing secrets below, the app is only ad-hoc signed: people must right-click › Open it the first time.
+# Publishes a GitHub Release with Hoardless.dmg and Hoardless.zip.
+#
+# It runs automatically when:
+#   - the app version in Resources/Info.plist changes on main (run scripts/bump-version.sh in a PR, then merge), or
+#   - a tag like v1.2.3 is pushed,
+# and can be started by hand from the Actions tab.
+#
+# Release notes come from the matching section of CHANGELOG.md (GitHub's generated notes otherwise).
+# Without the signing secrets (the default) the app is ad-hoc signed; the notes explain how to open it.
+
 on:
   push:
+    branches: [main]
+    paths: ["Resources/Info.plist"]
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: "Mark as pre-release"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  check:
+    name: Decide whether to release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      release: ${{ steps.exists.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(sed -n 's:.*<key>CFBundleShortVersionString</key><string>\(.*\)</string>.*:\1:p' Resources/Info.plist)
+          if [ -z "$version" ]; then echo "::error::No version found in Resources/Info.plist"; exit 1; fi
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME}"
+            if [ "$tag" != "v$version" ]; then
+              echo "::warning::Tag $tag doesn't match the app version $version in Info.plist"
+            fi
+          else
+            tag="v$version"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Skip if already released
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.version.outputs.tag }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release ${{ steps.version.outputs.tag }} already exists, nothing to do."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
   release:
+    name: Build and publish
+    needs: check
+    if: needs.check.outputs.release == 'true'
     runs-on: macos-15
     env:
+      VERSION: ${{ needs.check.outputs.version }}
+      TAG: ${{ needs.check.outputs.tag }}
       HAS_SIGNING: ${{ secrets.DEVELOPER_ID != '' && secrets.MACOS_CERTIFICATE != '' }}
     steps:
       - uses: actions/checkout@v4
@@ -43,11 +106,37 @@ jobs:
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: ./scripts/sign-and-notarize.sh
 
-      - name: Zip unsigned build
-        if: env.HAS_SIGNING != 'true'
-        run: ditto -c -k --keepParent build/Hoardless.app build/Hoardless.zip
+      - name: Package zip and dmg
+        run: ./scripts/package.sh
+
+      - name: Release notes
+        run: |
+          ./scripts/release-notes.sh "$VERSION" > build/notes.md || true
+          if [ ! -s build/notes.md ]; then
+            echo "No CHANGELOG.md section for $VERSION, GitHub will generate notes."
+          fi
+          {
+            echo
+            echo "### Install"
+            echo "Download **Hoardless.dmg**, open it and drag Hoardless to Applications."
+            if [ "$HAS_SIGNING" != "true" ]; then
+              echo
+              echo "Hoardless isn't signed with a paid Apple Developer ID, so macOS warns the first time you open it:"
+              echo
+              echo "- **macOS 15 and later:** open it, click Done, then System Settings › Privacy & Security › **Open Anyway**."
+              echo "- **macOS 13–14:** right-click Hoardless › **Open** › **Open**."
+              echo '- **"App is damaged"?** Run `xattr -dr com.apple.quarantine /Applications/Hoardless.app` in Terminal.'
+            fi
+            echo
+            echo "Requires macOS 13 Ventura or later, Apple silicon or Intel."
+          } >> build/notes.md
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" build/Hoardless.zip --title "Hoardless $GITHUB_REF_NAME" --generate-notes
+        run: |
+          args=("$TAG" build/Hoardless.dmg build/Hoardless.zip build/SHA256SUMS.txt
+                --title "Hoardless $VERSION" --target "$GITHUB_SHA" --notes-file build/notes.md)
+          if ! ./scripts/release-notes.sh "$VERSION" >/dev/null 2>&1; then args+=(--generate-notes); fi
+          if [ "${{ inputs.prerelease }}" = "true" ]; then args+=(--prerelease); fi
+          gh release create "${args[@]}"

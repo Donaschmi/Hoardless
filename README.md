@@ -62,12 +62,26 @@ Hoardless is built to be hard to misuse:
 
 Hoardless isn't on the App Store. You can either:
 
-- **Download a release:** grab `Hoardless.zip` from [Releases](https://github.com/Donaschmi/Hoardless/releases), unzip it and move `Hoardless.app` to Applications. Unsigned builds need **right-click › Open** the first time.
+- **Download a release:** grab `Hoardless.dmg` (or `.zip`) from [Releases](https://github.com/Donaschmi/Hoardless/releases), open it and move `Hoardless.app` to Applications. See [Opening the app the first time](#opening-the-app-the-first-time).
 - **Build it yourself** (below). It takes about a minute.
 
 Then give Hoardless **Full Disk Access** in System Settings › Privacy & Security for complete results. Without it, some protected folders (Mail, Messages, iPhone backups) show a lock and count as empty.
 
 **Requirements:** macOS 13 Ventura or later. Apple silicon and Intel.
+
+### Opening the app the first time
+
+Hoardless is free and isn't signed with a paid Apple Developer ID, so macOS warns that it can't check it for malware. The code is all here, and every release is built by GitHub Actions from this repository. To open it once:
+
+- **macOS 15 Sequoia and later:** open Hoardless, click **Done** on the warning, then go to System Settings › Privacy & Security, scroll down and click **Open Anyway**.
+- **macOS 13–14:** right-click Hoardless in Applications, choose **Open**, then **Open** again.
+- **If macOS says the app "is damaged"**, or you prefer the Terminal, remove the download quarantine flag:
+
+  ```sh
+  xattr -dr com.apple.quarantine /Applications/Hoardless.app
+  ```
+
+After that it opens normally, including after updates you install the same way.
 
 ## Build from source
 
@@ -111,9 +125,9 @@ Sources/Hoardless/
 
 ## Releases
 
-Push a tag like `v0.3.0` and the [Release workflow](.github/workflows/release.yml) builds a universal app and publishes `Hoardless.zip`.
+Releases are automatic. Run `./scripts/bump-version.sh 0.4.0`, fill in the new CHANGELOG section and merge to `main`: the [Release workflow](.github/workflows/release.yml) sees the new version in `Info.plist`, builds a universal app and publishes `Hoardless.dmg`, `Hoardless.zip` and checksums with the CHANGELOG notes. Pushing a `v*` tag or running the workflow by hand works too. See [RELEASING.md](RELEASING.md) for details, including the repository secrets that turn on signing and notarization.
 
-To ship signed and notarized builds that open without a warning, add these repository secrets from a paid Apple Developer account: `MACOS_CERTIFICATE` (base64 of a Developer ID Application `.p12`), `MACOS_CERTIFICATE_PASSWORD`, `DEVELOPER_ID`, `APPLE_ID`, `APPLE_TEAM_ID` and `APPLE_APP_PASSWORD`. Locally, run `./scripts/sign-and-notarize.sh` after building.
+Every pull request is built by the [Build workflow](.github/workflows/build.yml), which fails on compiler warnings and uploads the app as a downloadable artifact.
 
 ## FAQ
 
@@ -131,7 +145,6 @@ No. Once you empty the Trash, the data is gone, unless you have a Time Machine b
 
 ## Roadmap
 
-- Signed and notarized releases
 - Exclusion list for folders you never want touched
 - Smarter Downloads cleanup (already-installed `.dmg`s)
 - Localization

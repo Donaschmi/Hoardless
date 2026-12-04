@@ -4,6 +4,12 @@ All notable changes to Hoardless. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added
+
+- Automatic releases: merging a version bump to `main` publishes a GitHub release with a DMG, a zip and checksums.
+- Pull request builds that fail on warnings and upload the app for testing.
+- `scripts/bump-version.sh`, `scripts/package.sh` and `scripts/release-notes.sh`.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added

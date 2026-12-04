@@ -4,15 +4,43 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+
       - name: Build app
-        run: ./scripts/build-app.sh
+        run: ./scripts/build-app.sh 2>&1 | tee build.log
+
+      - name: Fail on compiler warnings
+        run: |
+          if grep -E "^(/.*)?Sources/.*: warning:" build.log; then
+            echo "::error::The build has compiler warnings. Please fix them."
+            exit 1
+          fi
+
+      - name: Check version and changelog
+        run: |
+          version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Resources/Info.plist)
+          echo "App version: $version"
+          if [ -f CHANGELOG.md ] && ! grep -q "^## \[$version\]" CHANGELOG.md; then
+            echo "::warning::CHANGELOG.md has no section for $version. Run scripts/bump-version.sh to add one."
+          fi
+
+      - name: Package
+        run: ./scripts/package.sh
+
       - uses: actions/upload-artifact@v4
         with:
-          name: Hoardless.app
-          path: build/Hoardless.app
+          name: Hoardless-${{ github.sha }}
+          path: |
+            build/Hoardless.dmg
+            build/Hoardless.zip
+          retention-days: 14
