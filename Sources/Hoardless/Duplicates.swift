@@ -105,8 +105,9 @@ final class DuplicatesViewModel: ObservableObject {
         selection = []
         let folder = self.folder
         let minSize = self.minSize
+        let box = WeakBox(self)
         let report: @Sendable (String) -> Void = { text in
-            Task { @MainActor [weak self] in self?.status = text }
+            Task { @MainActor in box.value?.status = text }
         }
         Task {
             let found = await Task.detached(priority: .userInitiated) {
@@ -146,7 +147,8 @@ final class DuplicatesViewModel: ObservableObject {
                 allowed.append(contentsOf: chosen)
             }
         }
-        let result = Trash.move(allowed)
+        let sizes = Dictionary(groups.flatMap(\.files).map { ($0.url, $0.size) }, uniquingKeysWith: { a, _ in a })
+        let result = Trash.move(allowed, sizes: sizes, reason: "Duplicates")
         let moved = Set(result.moved)
         groups = groups.compactMap { group in
             var g = group

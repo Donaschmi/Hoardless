@@ -43,10 +43,12 @@ final class ExplorerViewModel: ObservableObject {
         currentPath = url.path
         failures = []
 
+        let box = WeakBox(self)
+
         let report: @Sendable (Int, String) -> Void = { count, path in
-            Task { @MainActor [weak self] in
-                self?.filesScanned = count
-                self?.currentPath = path
+            Task { @MainActor in
+                box.value?.filesScanned = count
+                box.value?.currentPath = path
             }
         }
 
@@ -98,7 +100,8 @@ final class ExplorerViewModel: ObservableObject {
     }
 
     func trash(_ nodes: [FileNode]) {
-        let result = Trash.move(nodes.map(\.url))
+        let sizes = Dictionary(nodes.map { ($0.url, $0.size) }, uniquingKeysWith: { a, _ in a })
+        let result = Trash.move(nodes.map(\.url), sizes: sizes, reason: "Disk Explorer")
         let moved = Set(result.moved)
         for node in nodes where moved.contains(node.url) {
             node.removeFromTree()

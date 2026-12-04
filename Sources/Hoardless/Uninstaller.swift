@@ -170,12 +170,16 @@ final class UninstallerViewModel: ObservableObject {
             var problems: [String] = []
             // NSWorkspace asks for an admin password if the app belongs to the system (installed by a .pkg).
             do {
-                _ = try await NSWorkspace.shared.recycle([app.url])
+                let trashed = try await NSWorkspace.shared.recycle([app.url])
                 appTrashed = true
+                HistoryStore.shared.add([HistoryEntry(original: app.url, trashed: trashed[app.url],
+                                                      size: app.size, reason: "App Uninstaller")])
             } catch {
                 problems.append("\(app.name): \(error.localizedDescription)")
             }
-            let result = Trash.move(extras.map(\.url))
+            let result = Trash.move(extras.map(\.url),
+                                    sizes: Dictionary(extras.map { ($0.url, $0.size) }, uniquingKeysWith: { a, _ in a }),
+                                    reason: "App Uninstaller · \(app.name)")
             problems += result.failed.map { "\($0.url.lastPathComponent): \($0.message)" }
             let freed = (appTrashed ? app.size : 0)
                 + extras.filter { result.moved.contains($0.url) }.reduce(0) { $0 + $1.size }
