@@ -34,8 +34,9 @@ final class LargeFilesViewModel: ObservableObject {
         failures = []
         let folder = self.folder
         let smallest = Self.sizeOptions.min() ?? 0
+        let box = WeakBox(self)
         let report: @Sendable (Int) -> Void = { n in
-            Task { @MainActor [weak self] in self?.itemsSeen = n }
+            Task { @MainActor in box.value?.itemsSeen = n }
         }
         Task {
             let found = await Task.detached(priority: .userInitiated) {

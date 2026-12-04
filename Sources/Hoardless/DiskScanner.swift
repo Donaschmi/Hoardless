@@ -135,3 +135,9 @@ func allocatedSize(of url: URL, cancel: CancelFlag? = nil) -> Int64 {
     }
     return total
 }
+
+/// Holds a weak reference that can be handed to background progress callbacks.
+final class WeakBox<T: AnyObject>: @unchecked Sendable {
+    weak var value: T?
+    init(_ value: T) { self.value = value }
+}

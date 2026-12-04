@@ -82,7 +82,7 @@ enum SimilarPhotoFinder {
 
         // Union-find over every pair that is close enough.
         var parent = Array(0..<list.count)
-        func root(_ i: Int) -> Int {
+        func findRoot(_ i: Int) -> Int {
             var i = i
             while parent[i] != i { parent[i] = parent[parent[i]]; i = parent[i] }
             return i
@@ -90,12 +90,12 @@ enum SimilarPhotoFinder {
         for i in 0..<list.count {
             if cancel.isCancelled { return [] }
             for j in (i + 1)..<list.count where (list[i].hash ^ list[j].hash).nonzeroBitCount <= maxDistance {
-                let a = root(i), b = root(j)
+                let a = findRoot(i), b = findRoot(j)
                 if a != b { parent[b] = a }
             }
         }
         var buckets: [Int: [PhotoInfo]] = [:]
-        for i in 0..<list.count { buckets[root(i), default: []].append(list[i]) }
+        for i in 0..<list.count { buckets[findRoot(i), default: []].append(list[i]) }
 
         return buckets.values.filter { $0.count > 1 }.map { members in
             // Best first: most pixels, then biggest file, then newest.
@@ -142,8 +142,9 @@ final class SimilarPhotosViewModel: ObservableObject {
         selection = []
         let folder = self.folder
         let distance = maxDistance
+        let box = WeakBox(self)
         let report: @Sendable (String) -> Void = { text in
-            Task { @MainActor [weak self] in self?.status = text }
+            Task { @MainActor in box.value?.status = text }
         }
         Task {
             let found = await Task.detached(priority: .userInitiated) {
