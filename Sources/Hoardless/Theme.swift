@@ -46,6 +46,7 @@ extension SidebarSection {
         case .explorer: return [Color(hex: 0x7FF2E0), Color(hex: 0x1CB7A3)]
         case .large: return [Color(hex: 0xFFB36B), Color(hex: 0xF2602E)]
         case .duplicates: return [Color(hex: 0xB59CFF), Color(hex: 0x6E4DE8)]
+        case .photos: return [Color(hex: 0xFFE27A), Color(hex: 0xF2A22E)]
         case .junk: return [Color(hex: 0xFF8FC7), Color(hex: 0xE0408A)]
         case .uninstaller: return [Color(hex: 0x8FB8FF), Color(hex: 0x3A62E8)]
         case .history: return [Color(hex: 0x9BE88A), Color(hex: 0x2FA84F)]
@@ -63,6 +64,7 @@ extension SidebarSection {
         case .explorer: return "See what fills your disk, folder by folder."
         case .large: return "Big files you haven't touched in a while."
         case .duplicates: return "Identical copies of the same file."
+        case .photos: return "Look-alike photos and screenshots, beyond exact copies."
         case .junk: return "Caches, logs and build leftovers that apps recreate."
         case .uninstaller: return "Remove apps together with their leftovers."
         case .history: return "Everything Hoardless removed, with one-click restore."

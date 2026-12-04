@@ -4,6 +4,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     case explorer = "Disk Explorer"
     case large = "Large & Old Files"
     case duplicates = "Duplicates"
+    case photos = "Similar Photos"
     case junk = "Junk Cleaner"
     case uninstaller = "App Uninstaller"
     case history = "Cleanup History"
@@ -15,6 +16,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         case .explorer: return "internaldrive"
         case .large: return "doc.badge.clock"
         case .duplicates: return "doc.on.doc"
+        case .photos: return "photo.stack"
         case .junk: return "sparkles"
         case .uninstaller: return "trash.square"
         case .history: return "clock.arrow.circlepath"
@@ -28,6 +30,7 @@ struct ContentView: View {
     @StateObject private var junk = JunkViewModel()
     @StateObject private var large = LargeFilesViewModel()
     @StateObject private var duplicates = DuplicatesViewModel()
+    @StateObject private var photos = SimilarPhotosViewModel()
     @StateObject private var uninstaller = UninstallerViewModel()
 
     var body: some View {
@@ -55,6 +58,7 @@ struct ContentView: View {
                     case .explorer: ExplorerView(model: explorer)
                     case .large: LargeFilesView(model: large)
                     case .duplicates: DuplicatesView(model: duplicates)
+                    case .photos: SimilarPhotosView(model: photos)
                     case .junk: JunkCleanerView(model: junk)
                     case .uninstaller: UninstallerView(model: uninstaller)
                     case .history: HistoryView()
