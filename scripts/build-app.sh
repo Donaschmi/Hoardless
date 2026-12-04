@@ -21,7 +21,9 @@ else
     SDKS=()
     if SDK=$(xcrun --show-sdk-path 2>/dev/null); then SDKS+=("$SDK"); fi
     for SDK in $(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX[0-9]*.sdk 2>/dev/null | sort -r); do
-        SDKS+=("$SDK")
+        # Older SDKs don't work with current Swift compilers (and can hang the compiler), so skip them.
+        MAJOR=$(basename "$SDK" | sed -E 's/^MacOSX([0-9]+).*/\1/')
+        if [ "$MAJOR" -ge 15 ]; then SDKS+=("$SDK"); fi
     done
     for SDK in "${SDKS[@]}"; do
         echo "Trying SDK $SDK" >&2
