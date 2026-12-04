@@ -1,0 +1,205 @@
+import SwiftUI
+import AppKit
+
+@MainActor
+final class LargeFilesViewModel: ObservableObject {
+    static let sizeOptions: [Int64] = [10, 50, 100, 500, 1000].map { $0 * 1_000_000 }
+    /// Months without being changed or opened. 0 means any age.
+    static let ageOptions: [Int] = [0, 1, 6, 12, 24]
+
+    @Published var folder = FileManager.default.homeDirectoryForCurrentUser
+    @Published var minSize: Int64 = 100_000_000
+    @Published var unusedMonths = 0
+    @Published var files: [FoundFile] = []
+    @Published var isScanning = false
+    @Published var hasScanned = false
+    @Published var itemsSeen = 0
+    @Published var failures: [Trash.Failure] = []
+
+    private var flag: CancelFlag?
+
+    var visible: [FoundFile] {
+        let cutoff = unusedMonths == 0 ? nil : Calendar.current.date(byAdding: .month, value: -unusedMonths, to: Date())
+        return files.filter { file in
+            file.size >= minSize && (cutoff == nil || file.lastUsed < cutoff!)
+        }
+    }
+
+    func scan() {
+        flag?.cancel()
+        let flag = CancelFlag()
+        self.flag = flag
+        isScanning = true
+        itemsSeen = 0
+        failures = []
+        let folder = self.folder
+        let smallest = Self.sizeOptions.min() ?? 0
+        let report: @Sendable (Int) -> Void = { n in
+            Task { @MainActor [weak self] in self?.itemsSeen = n }
+        }
+        Task {
+            let found = await Task.detached(priority: .userInitiated) {
+                FileCollector.collect(in: folder, minSize: smallest, cancel: flag, progress: report)
+            }.value
+            guard !flag.isCancelled else { return }
+            self.files = found.sorted { $0.size > $1.size }
+            self.isScanning = false
+            self.hasScanned = true
+        }
+    }
+
+    func stop() {
+        flag?.cancel()
+        isScanning = false
+    }
+
+    func trash(_ ids: Set<URL>) {
+        let result = Trash.move(Array(ids))
+        let moved = Set(result.moved)
+        files.removeAll { moved.contains($0.url) }
+        failures = result.failed
+    }
+}
+
+struct LargeFilesView: View {
+    @ObservedObject var model: LargeFilesViewModel
+    @State private var selection = Set<URL>()
+    @State private var sortOrder = [KeyPathComparator(\FoundFile.size, order: .reverse)]
+    @State private var confirm = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            FolderScanHeader(folder: model.folder, isScanning: model.isScanning,
+                             onChange: { model.folder = $0; model.scan() },
+                             onScan: { model.scan() }, onStop: { model.stop() })
+            filters
+            Divider()
+            if model.isScanning {
+                VStack(spacing: 8) {
+                    ProgressView()
+                    Text("Looking through \(model.itemsSeen.formatted()) items…").foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if !model.hasScanned {
+                placeholder
+            } else {
+                table
+            }
+            Divider()
+            bottomBar
+        }
+        .navigationTitle("Large & Old Files")
+        .confirmationDialog(confirmTitle, isPresented: $confirm) {
+            Button("Move to Trash", role: .destructive) {
+                model.trash(selection)
+                selection = []
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("You can put items back from the Trash until you empty it.")
+        }
+    }
+
+    private var rows: [FoundFile] { model.visible.sorted(using: sortOrder) }
+
+    private var selectedSize: Int64 {
+        model.files.filter { selection.contains($0.url) }.reduce(0) { $0 + $1.size }
+    }
+
+    private var confirmTitle: String {
+        "Move \(selection.count) file\(selection.count == 1 ? "" : "s") (\(formatBytes(selectedSize))) to the Trash?"
+    }
+
+    private var filters: some View {
+        HStack(spacing: 16) {
+            Picker("Bigger than", selection: $model.minSize) {
+                ForEach(LargeFilesViewModel.sizeOptions, id: \.self) { Text(formatBytes($0)).tag($0) }
+            }
+            .frame(width: 200)
+            Picker("Not used for", selection: $model.unusedMonths) {
+                ForEach(LargeFilesViewModel.ageOptions, id: \.self) { months in
+                    Text(ageLabel(months)).tag(months)
+                }
+            }
+            .frame(width: 220)
+            Spacer()
+        }
+        .padding(.horizontal, 10)
+        .padding(.bottom, 8)
+    }
+
+    private func ageLabel(_ months: Int) -> String {
+        switch months {
+        case 0: return "Any time"
+        case 1: return "1 month"
+        case 12: return "1 year"
+        case let m where m % 12 == 0: return "\(m / 12) years"
+        default: return "\(months) months"
+        }
+    }
+
+    private var placeholder: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "doc.badge.clock").font(.system(size: 48)).foregroundStyle(.secondary)
+            Text("Find big files you no longer use").font(.title2)
+            Text("Old downloads, disk images, videos and archives are usually the easiest space to win back.")
+                .foregroundStyle(.secondary)
+            Button("Scan Home Folder") { model.scan() }.buttonStyle(.borderedProminent)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var table: some View {
+        Table(rows, selection: $selection, sortOrder: $sortOrder) {
+            TableColumn("Name", value: \.name) { file in
+                HStack {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
+                        .resizable().frame(width: 16, height: 16)
+                    Text(file.name).lineLimit(1).truncationMode(.middle)
+                }
+            }
+            TableColumn("Size", value: \.size) { file in
+                Text(formatBytes(file.size)).monospacedDigit()
+            }
+            .width(min: 70, ideal: 80, max: 100)
+            TableColumn("Last used", value: \.lastUsed) { file in
+                Text(file.lastUsed == .distantPast ? "Unknown"
+                     : file.lastUsed.formatted(date: .abbreviated, time: .omitted))
+            }
+            .width(min: 90, ideal: 110, max: 140)
+            TableColumn("Folder", value: \.folder) { file in
+                Text(file.folder).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            }
+        }
+        .contextMenu(forSelectionType: URL.self) { ids in
+            Button("Open") { ids.forEach { NSWorkspace.shared.open($0) } }
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(Array(ids)) }
+            Divider()
+            Button("Move to Trash…") { selection = ids; confirm = true }
+        } primaryAction: { ids in
+            NSWorkspace.shared.activateFileViewerSelecting(Array(ids))
+        }
+        .onDeleteCommand { if !selection.isEmpty { confirm = true } }
+    }
+
+    private var bottomBar: some View {
+        HStack {
+            if let failure = model.failures.first {
+                Label("Couldn't move \(failure.url.lastPathComponent): \(failure.message)",
+                      systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange).lineLimit(1)
+            } else if selection.isEmpty {
+                let total = model.visible.reduce(0) { $0 + $1.size }
+                Text("\(model.visible.count) files, \(formatBytes(total))").foregroundStyle(.secondary)
+            } else {
+                Text("\(selection.count) selected, \(formatBytes(selectedSize))")
+            }
+            Spacer()
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(Array(selection)) }
+                .disabled(selection.isEmpty)
+            Button("Move to Trash…", role: .destructive) { confirm = true }
+                .disabled(selection.isEmpty)
+        }
+        .padding(10)
+    }
+}

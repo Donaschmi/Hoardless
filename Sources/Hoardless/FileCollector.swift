@@ -1,0 +1,103 @@
+import Foundation
+import AppKit
+import SwiftUI
+
+/// A regular file found while searching a folder.
+struct FoundFile: Identifiable, Hashable, Sendable {
+    let url: URL
+    let size: Int64
+    let modified: Date
+    let opened: Date
+    /// Identifies the file on disk; hard links to the same data share it.
+    let inode: UInt64
+
+    var id: URL { url }
+    var name: String { url.lastPathComponent }
+    var folder: String { url.deletingLastPathComponent().path.replacingOccurrences(of: NSHomeDirectory(), with: "~") }
+    /// The most recent time the file was changed or opened.
+    var lastUsed: Date { max(modified, opened) }
+}
+
+enum FileCollector {
+    private static let keys: [URLResourceKey] = [
+        .isRegularFileKey, .isSymbolicLinkKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
+        .fileSizeKey, .contentModificationDateKey, .contentAccessDateKey,
+    ]
+
+    /// Lists every regular file under `root` that is at least `minSize` bytes (on disk).
+    /// Skips the insides of packages (apps, Photos libraries...) so a part of one is never offered for deletion.
+    static func collect(in root: URL, minSize: Int64, cancel: CancelFlag,
+                        progress: @Sendable (Int) -> Void) -> [FoundFile] {
+        guard let enumerator = FileManager.default.enumerator(
+            at: root, includingPropertiesForKeys: keys,
+            options: [.skipsPackageDescendants], errorHandler: { _, _ in true })
+        else { return [] }
+
+        var found: [FoundFile] = []
+        var seen = 0
+        for case let url as URL in enumerator {
+            if cancel.isCancelled { break }
+            seen += 1
+            if seen % 5000 == 0 { progress(seen) }
+            guard let v = try? url.resourceValues(forKeys: Set(keys)),
+                  v.isRegularFile == true, v.isSymbolicLink != true else { continue }
+            let size = Int64(v.totalFileAllocatedSize ?? v.fileAllocatedSize ?? v.fileSize ?? 0)
+            guard size >= minSize else { continue }
+            found.append(FoundFile(
+                url: url, size: size,
+                modified: v.contentModificationDate ?? .distantPast,
+                opened: v.contentAccessDate ?? .distantPast,
+                inode: inodeNumber(of: url)))
+        }
+        progress(seen)
+        return found
+    }
+
+    static func inodeNumber(of url: URL) -> UInt64 {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else { return 0 }
+        return UInt64(info.st_ino)
+    }
+}
+
+/// Shows a folder picker and returns the chosen folder.
+@MainActor
+func pickFolder(startingAt start: URL?, prompt: String = "Choose") -> URL? {
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = false
+    panel.allowsMultipleSelection = false
+    panel.prompt = prompt
+    panel.directoryURL = start ?? FileManager.default.homeDirectoryForCurrentUser
+    return panel.runModal() == .OK ? panel.url : nil
+}
+
+/// Header with the folder being searched and buttons to change it and start a scan.
+struct FolderScanHeader: View {
+    let folder: URL
+    let isScanning: Bool
+    let onChange: @MainActor (URL) -> Void
+    let onScan: @MainActor () -> Void
+    let onStop: @MainActor () -> Void
+
+    var body: some View {
+        HStack {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: folder.path))
+                .resizable().frame(width: 20, height: 20)
+            Text(folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                .lineLimit(1).truncationMode(.middle)
+            Button("Change…") {
+                if let url = pickFolder(startingAt: folder) { onChange(url) }
+            }
+            .disabled(isScanning)
+            Spacer()
+            if isScanning {
+                Button("Stop") { onStop() }
+            } else {
+                Button("Scan") { onScan() }.buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(10)
+    }
+}
+

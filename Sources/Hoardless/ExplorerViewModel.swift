@@ -43,8 +43,8 @@ final class ExplorerViewModel: ObservableObject {
         currentPath = url.path
         failures = []
 
-        let report: @Sendable (Int, String) -> Void = { [weak self] count, path in
-            Task { @MainActor in
+        let report: @Sendable (Int, String) -> Void = { count, path in
+            Task { @MainActor [weak self] in
                 self?.filesScanned = count
                 self?.currentPath = path
             }
@@ -52,8 +52,13 @@ final class ExplorerViewModel: ObservableObject {
 
         // Detached so the scan runs off the main thread; cancelled explicitly in stop().
         let work = Task.detached(priority: .userInitiated) { () -> FileNode? in
-            let node = DiskScanner(onProgress: report).scan(url)
-            return Task.isCancelled ? nil : node
+            let scanner = DiskScanner(onProgress: report)
+            let node = await withTaskCancellationHandler {
+                scanner.scan(url)
+            } onCancel: {
+                scanner.cancel()
+            }
+            return scanner.isCancelled ? nil : node
         }
         scanWork = work
 
