@@ -204,9 +204,12 @@ struct UninstallerView: View {
     @State private var confirm = false
 
     var body: some View {
-        HSplitView {
-            appList.frame(minWidth: 260, idealWidth: 300, maxWidth: 400)
-            detail.frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+        // A plain HStack instead of HSplitView: inside NavigationSplitView, HSplitView claims its
+        // minimum width from the window and squeezes the sidebar to the left.
+        HStack(spacing: 0) {
+            appList.frame(width: 280)
+            Divider()
+            detail.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationTitle("App Uninstaller")
         .toolbar {
