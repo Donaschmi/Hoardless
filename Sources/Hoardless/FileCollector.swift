@@ -90,7 +90,7 @@ enum FileCollector {
 
 /// Shows a folder picker and returns the chosen folder.
 @MainActor
-func pickFolder(startingAt start: URL?, prompt: String = "Choose") -> URL? {
+func pickFolder(startingAt start: URL?, prompt: String = String(localized: "Choose")) -> URL? {
     let panel = NSOpenPanel()
     panel.canChooseDirectories = true
     panel.canChooseFiles = false

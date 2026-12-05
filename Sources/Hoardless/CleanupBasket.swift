@@ -64,7 +64,7 @@ final class CleanupBasket: ObservableObject {
         let freed = result.moved.reduce(Int64(0)) { $0 + (sizes[$1] ?? 0) }
         forget(result.moved)
         failures = result.failed
-        lastResult = "Moved \(formatBytes(freed)) to the Trash. Empty the Trash to free the space."
+        lastResult = String(localized: "Moved \(formatBytes(freed)) to the Trash. Empty the Trash to free the space.")
     }
 
     private func forget(_ urls: [URL]) {

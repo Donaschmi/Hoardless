@@ -105,8 +105,8 @@ struct ScreenHeader<Trailing: View>: View {
         HStack(spacing: 14) {
             SectionIcon(section: section, size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(section.rawValue).font(.title2.weight(.bold))
-                Text(section.subtitle).font(.callout).foregroundStyle(.secondary)
+                Text(LocalizedStringKey(section.rawValue)).font(.title2.weight(.bold))
+                Text(LocalizedStringKey(section.subtitle)).font(.callout).foregroundStyle(.secondary)
             }
             Spacer()
             trailing()
@@ -129,8 +129,8 @@ extension ScreenHeader where Trailing == EmptyView {
 /// Friendly empty state with a big glowing icon.
 struct EmptyState<Actions: View>: View {
     let section: SidebarSection
-    let title: String
-    let message: String
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
     @ViewBuilder var actions: () -> Actions
 
     var body: some View {

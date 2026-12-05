@@ -50,8 +50,10 @@ struct ExplorerView: View {
 
     private var trashTitle: String {
         let size = pendingTrash.reduce(0) { $0 + $1.size }
-        let what = pendingTrash.count == 1 ? "“\(pendingTrash[0].name)”" : "\(pendingTrash.count) items"
-        return "Move \(what) (\(formatBytes(size))) to the Trash?"
+        if pendingTrash.count == 1 {
+            return String(localized: "Move “\(pendingTrash[0].name)” (\(formatBytes(size))) to the Trash?")
+        }
+        return String(localized: "Move \(pendingTrash.count) items (\(formatBytes(size))) to the Trash?")
     }
 
     private func askTrash(_ nodes: [FileNode]) {
@@ -87,7 +89,7 @@ struct ExplorerView: View {
                 }
                 Spacer()
                 if !model.liveItems.isEmpty {
-                    Pill(text: "\(formatBytes(model.liveNode.size)) so far", color: SidebarSection.explorer.color)
+                    Pill(text: String(localized: "\(formatBytes(model.liveNode.size)) so far"), color: SidebarSection.explorer.color)
                 }
             }
             .padding(.horizontal, 16)

@@ -63,9 +63,9 @@ enum SimilarPhotoFinder {
 
     static func find(in root: URL, maxDistance: Int, cancel: CancelFlag,
                      progress: @escaping @Sendable (String) -> Void) -> [PhotoGroup] {
-        progress("Looking for photos…")
+        progress(String(localized: "Looking for photos…"))
         let all = FileCollector.collect(in: root, minSize: minPhotoSize, cancel: cancel) { n in
-            progress("Looking for photos… \(n.formatted()) items")
+            progress(String(localized: "Looking for photos… \(n.formatted()) items"))
         }
         return find(among: all, maxDistance: maxDistance, cancel: cancel, progress: progress)
     }
@@ -78,7 +78,7 @@ enum SimilarPhotoFinder {
                      progress: @escaping @Sendable (String) -> Void) -> [PhotoGroup] {
         let files = FileCollector.droppingHardLinks(all).filter { extensions.contains($0.url.pathExtension.lowercased()) }
 
-        progress("Comparing \(files.count.formatted()) photos…")
+        progress(String(localized: "Comparing \(files.count.formatted()) photos…"))
         var photos = [PhotoInfo?](repeating: nil, count: files.count)
         let lock = NSLock()
         DispatchQueue.concurrentPerform(iterations: files.count) { i in
@@ -177,8 +177,8 @@ final class SimilarPhotosViewModel: ObservableObject {
             }
         }
         basket.add(picked, source: "Similar Photos")
-        message = "Added \(picked.count) photo(s) to the basket."
-            + (keptBack > 0 ? " Kept \(keptBack) out so one photo of every group stays." : "")
+        message = String(localized: "Added \(picked.count) photo(s) to the basket.")
+            + (keptBack > 0 ? " " + String(localized: "Kept \(keptBack) out so one photo of every group stays.") : "")
     }
 
     var selectedSize: Int64 {
@@ -193,7 +193,7 @@ final class SimilarPhotosViewModel: ObservableObject {
         isScanning = true
         message = nil
         selection = []
-        status = "Looking for photos…"
+        status = String(localized: "Looking for photos…")
         let folder = self.folder
         let distance = maxDistance
         let box = WeakBox(self)
@@ -203,7 +203,7 @@ final class SimilarPhotosViewModel: ObservableObject {
         Task {
             guard let listed = await IndexedFiles.files(in: folder, minSize: SimilarPhotoFinder.minPhotoSize, fresh: fresh,
                                                         cancel: flag,
-                                                        progress: { n in report("Looking for photos… \(n.formatted()) items") }),
+                                                        progress: { n in report(String(localized: "Looking for photos… \(n.formatted()) items")) }),
                   !flag.isCancelled else { return }
             let all = listed.files
             let found = await Task.detached(priority: .userInitiated) {
@@ -247,8 +247,8 @@ final class SimilarPhotosViewModel: ObservableObject {
             return g.photos.count > 1 ? g : nil
         }
         selection.subtract(moved)
-        message = "Moved \(result.moved.count) photo\(result.moved.count == 1 ? "" : "s") to the Trash."
-            + (result.failed.isEmpty ? "" : " \(result.failed.count) could not be moved.")
+        message = String(localized: "Moved \(result.moved.count) photo(s) to the Trash.")
+            + (result.failed.isEmpty ? "" : " " + String(localized: "\(result.failed.count) could not be moved."))
     }
 }
 
@@ -298,7 +298,7 @@ struct SimilarPhotosView: View {
                              onScan: { model.scan(fresh: true) }, onStop: { model.stop() })
             HStack {
                 Picker("Match", selection: $model.maxDistance) {
-                    ForEach(SimilarPhotosViewModel.strictness, id: \.distance) { Text($0.label).tag($0.distance) }
+                    ForEach(SimilarPhotosViewModel.strictness, id: \.distance) { Text(LocalizedStringKey($0.label)).tag($0.distance) }
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 380)
@@ -313,7 +313,7 @@ struct SimilarPhotosView: View {
         }
         .navigationTitle("Similar Photos")
         .quickLookPreview($preview)
-        .confirmationDialog("Move \(model.selection.count) photo\(model.selection.count == 1 ? "" : "s") (\(formatBytes(model.selectedSize))) to the Trash?",
+        .confirmationDialog("Move \(model.selection.count) photo(s) (\(formatBytes(model.selectedSize))) to the Trash?",
                             isPresented: $confirm) {
             Button("Move to Trash", role: .destructive) { model.trashSelected() }
             Button("Cancel", role: .cancel) {}
@@ -345,7 +345,7 @@ struct SimilarPhotosView: View {
                             HStack {
                                 Text("\(group.photos.count) similar photos").font(.headline)
                                 Spacer()
-                                Pill(text: "\(formatBytes(group.reclaimable)) reclaimable", color: SidebarSection.photos.color)
+                                Pill(text: String(localized: "\(formatBytes(group.reclaimable)) reclaimable"), color: SidebarSection.photos.color)
                             }
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 12) {

@@ -60,7 +60,7 @@ struct ExclusionsSettings: View {
                 }
             }
             Button("Add Folder…") {
-                if let url = pickFolder(startingAt: nil, prompt: "Never Scan") {
+                if let url = pickFolder(startingAt: nil, prompt: String(localized: "Never Scan")) {
                     update(paths + [url.standardizedFileURL.path])
                 }
             }

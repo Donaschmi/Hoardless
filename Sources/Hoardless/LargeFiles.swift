@@ -135,7 +135,7 @@ struct LargeFilesView: View {
     }
 
     private var confirmTitle: String {
-        "Move \(selection.count) file\(selection.count == 1 ? "" : "s") (\(formatBytes(selectedSize))) to the Trash?"
+        String(localized: "Move \(selection.count) file(s) (\(formatBytes(selectedSize))) to the Trash?")
     }
 
     private var filters: some View {
@@ -158,11 +158,11 @@ struct LargeFilesView: View {
 
     private func ageLabel(_ months: Int) -> String {
         switch months {
-        case 0: return "Any time"
-        case 1: return "1 month"
-        case 12: return "1 year"
-        case let m where m % 12 == 0: return "\(m / 12) years"
-        default: return "\(months) months"
+        case 0: return String(localized: "Any time")
+        case 1: return String(localized: "1 month")
+        case 12: return String(localized: "1 year")
+        case let m where m % 12 == 0: return String(localized: "\(m / 12) years")
+        default: return String(localized: "\(months) months")
         }
     }
 
@@ -198,7 +198,7 @@ struct LargeFilesView: View {
             }
             .width(min: 70, ideal: 80, max: 100)
             TableColumn("Last used", value: \.lastUsed) { file in
-                Text(file.lastUsed == .distantPast ? "Unknown"
+                Text(file.lastUsed == .distantPast ? String(localized: "Unknown")
                      : file.lastUsed.formatted(date: .abbreviated, time: .omitted))
             }
             .width(min: 90, ideal: 110, max: 140)

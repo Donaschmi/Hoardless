@@ -23,6 +23,8 @@ All notable changes to Hoardless. The format follows [Keep a Changelog](https://
 - Update check: once a day Hoardless asks GitHub for the latest release and shows a banner with a download link (Settings › Updates).
 - Homebrew: `brew tap donaschmi/hoardless https://github.com/Donaschmi/Hoardless && brew install --cask hoardless`.
 
+- French translation. The app follows the macOS language; `scripts/check-localization.py` lists untranslated text and runs on every pull request.
+
 ### Changed
 
 - Faster scanning: folders are read in bulk (`getattrlistbulk`) by a pool of workers that share the work evenly, so one huge folder no longer runs on a single core.

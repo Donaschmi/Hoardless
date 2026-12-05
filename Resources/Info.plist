@@ -4,6 +4,8 @@
 <dict>
     <key>CFBundleName</key><string>Hoardless</string>
     <key>CFBundleDisplayName</key><string>Hoardless</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array><string>en</string><string>fr</string></array>
     <key>CFBundleIdentifier</key><string>io.github.donaschmi.hoardless</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleExecutable</key><string>Hoardless</string>

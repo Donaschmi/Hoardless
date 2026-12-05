@@ -47,9 +47,9 @@ enum DuplicateFinder {
     /// then a full SHA-256, so only real duplicates end up together.
     static func find(in root: URL, minSize: Int64, cancel: CancelFlag,
                      progress: @escaping @Sendable (String) -> Void) -> [DuplicateGroup] {
-        progress("Listing files…")
+        progress(String(localized: "Listing files…"))
         let all = FileCollector.collect(in: root, minSize: minSize, cancel: cancel) { n in
-            progress("Listing files… \(n.formatted()) items")
+            progress(String(localized: "Listing files… \(n.formatted()) items"))
         }
         return find(among: all, cancel: cancel, progress: progress)
     }
@@ -62,7 +62,7 @@ enum DuplicateFinder {
 
         let bySize = Dictionary(grouping: files, by: \.size).values.filter { $0.count > 1 }
         let candidates = bySize.reduce(0) { $0 + $1.count }
-        progress("Comparing \(candidates.formatted()) files with matching sizes…")
+        progress(String(localized: "Comparing \(candidates.formatted()) files with matching sizes…"))
 
         let lock = NSLock()
         var groups: [DuplicateGroup] = []
@@ -164,8 +164,8 @@ final class DuplicatesViewModel: ObservableObject {
             }
         }
         basket.add(picked, source: "Duplicates")
-        message = "Added \(picked.count) file(s) to the basket."
-            + (keptBack > 0 ? " Kept \(keptBack) out so one copy of every file stays." : "")
+        message = String(localized: "Added \(picked.count) file(s) to the basket.")
+            + (keptBack > 0 ? " " + String(localized: "Kept \(keptBack) out so one copy of every file stays.") : "")
     }
 
     var totalWasted: Int64 { groups.reduce(0) { $0 + $1.wasted } }
@@ -182,7 +182,7 @@ final class DuplicatesViewModel: ObservableObject {
         isScanning = true
         message = nil
         selection = []
-        status = "Listing files…"
+        status = String(localized: "Listing files…")
         let folder = self.folder
         let minSize = self.minSize
         let box = WeakBox(self)
@@ -191,7 +191,7 @@ final class DuplicatesViewModel: ObservableObject {
         }
         Task {
             guard let listed = await IndexedFiles.files(in: folder, minSize: minSize, fresh: fresh, cancel: flag,
-                                                        progress: { n in report("Listing files… \(n.formatted()) items") }),
+                                                        progress: { n in report(String(localized: "Listing files… \(n.formatted()) items")) }),
                   !flag.isCancelled else { return }
             let all = listed.files
             let found = await Task.detached(priority: .userInitiated) {
@@ -241,9 +241,9 @@ final class DuplicatesViewModel: ObservableObject {
             return g.files.count > 1 ? g : nil
         }
         selection.subtract(moved)
-        var parts = ["Moved \(result.moved.count) file\(result.moved.count == 1 ? "" : "s") to the Trash."]
-        if skippedGroups > 0 { parts.append("Kept one copy in \(skippedGroups) group\(skippedGroups == 1 ? "" : "s") where all copies were selected.") }
-        if !result.failed.isEmpty { parts.append("\(result.failed.count) could not be moved.") }
+        var parts = [String(localized: "Moved \(result.moved.count) file(s) to the Trash.")]
+        if skippedGroups > 0 { parts.append(String(localized: "Kept one copy in \(skippedGroups) group(s) where all copies were selected.")) }
+        if !result.failed.isEmpty { parts.append(String(localized: "\(result.failed.count) could not be moved.")) }
         message = parts.joined(separator: " ")
     }
 }
@@ -274,7 +274,7 @@ struct DuplicatesView: View {
         }
         .navigationTitle("Duplicates")
         .quickLookPreview($preview)
-        .confirmationDialog("Move \(model.selection.count) duplicate\(model.selection.count == 1 ? "" : "s") (\(formatBytes(model.selectedSize))) to the Trash?",
+        .confirmationDialog("Move \(model.selection.count) duplicate(s) (\(formatBytes(model.selectedSize))) to the Trash?",
                             isPresented: $confirm) {
             Button("Move to Trash", role: .destructive) { model.trashSelected() }
             Button("Cancel", role: .cancel) {}
@@ -309,7 +309,7 @@ struct DuplicatesView: View {
                         HStack {
                             Text("\(group.files.count) copies of \(group.files[0].name)").fontWeight(.semibold)
                             Spacer()
-                            Pill(text: "\(formatBytes(group.wasted)) wasted", color: SidebarSection.duplicates.color)
+                            Pill(text: String(localized: "\(formatBytes(group.wasted)) wasted"), color: SidebarSection.duplicates.color)
                         }
                     }
                 }

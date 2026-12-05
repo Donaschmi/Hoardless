@@ -16,7 +16,8 @@ Thanks for helping make Hoardless better!
    ./scripts/build-app.sh && open build/Hoardless.app
    ```
 3. Or open `Package.swift` in Xcode and press Run.
-4. Run the unit tests with `swift test` (needs Xcode). Add a test when you change scanning or deletion code.
+4. Run the unit tests with `swift test` (needs Xcode).
+5. Hoardless is in English and French. The English text is the key. When you add or change UI text, add the French line to `Resources/fr.lproj/Localizable.strings` (interpolations become `%@` for text and `%lld` for numbers), and run `python3 scripts/check-localization.py` to list anything missing. Another language is a new `xx.lproj` folder plus an entry in `CFBundleLocalizations` in `Resources/Info.plist`. Add a test when you change scanning or deletion code.
 
 ## Ground rules
 
