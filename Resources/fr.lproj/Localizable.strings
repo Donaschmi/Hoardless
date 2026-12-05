@@ -303,3 +303,9 @@
 "Your basket is empty" = "Votre panier est vide";
 "Your disk is almost full" = "Votre disque est presque plein";
 "Your home folder" = "Votre dossier de départ";
+"Deselect All" = "Tout désélectionner";
+"Deselect" = "Désélectionner";
+"Keep Oldest Only" = "Garder le plus ancien";
+"Keep Best Only" = "Garder la meilleure";
+"Select every copy of this file except the oldest one, or clear them again." = "Sélectionner toutes les copies de ce fichier sauf la plus ancienne, ou les désélectionner.";
+"Select every photo of this group except the best one, or clear them again." = "Sélectionner toutes les photos de ce groupe sauf la meilleure, ou les désélectionner.";

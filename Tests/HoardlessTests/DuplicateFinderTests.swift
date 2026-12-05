@@ -73,3 +73,34 @@ final class DuplicateFinderTests: XCTestCase {
         XCTAssertNil(DuplicateFinder.contentHash(folder.url.appendingPathComponent("missing"), limit: nil))
     }
 }
+
+final class DuplicateSelectionTests: XCTestCase {
+    @MainActor
+    func testAllButOldestTogglesGloballyAndPerGroup() throws {
+        let folder = try TempFolder()
+        try folder.file("a1.bin", bytes: 50_000, seed: 1)
+        try folder.file("a2.bin", bytes: 50_000, seed: 1)
+        try folder.file("a3.bin", bytes: 50_000, seed: 1)
+        try folder.file("b1.bin", bytes: 60_000, seed: 2)
+        try folder.file("b2.bin", bytes: 60_000, seed: 2)
+
+        let model = DuplicatesViewModel()
+        model.groups = DuplicateFinder.find(in: folder.url, minSize: 1, cancel: CancelFlag()) { _ in }
+        XCTAssertEqual(model.groups.count, 2)
+
+        model.toggleAllButOldest()
+        XCTAssertEqual(model.selection.count, 3) // 2 of 3, 1 of 2
+        XCTAssertTrue(model.isAllButOldestSelected)
+        model.toggleAllButOldest()
+        XCTAssertTrue(model.selection.isEmpty, "a second click clears the selection")
+
+        let group = model.groups[0]
+        model.toggleAllButOldest(in: group)
+        XCTAssertEqual(model.selection, Set(group.files.dropFirst().map(\.url)))
+        XCTAssertFalse(model.selection.contains(group.files[0].url))
+        XCTAssertTrue(model.isAllButOldestSelected(in: group))
+        XCTAssertFalse(model.isAllButOldestSelected(in: model.groups[1]))
+        model.toggleAllButOldest(in: group)
+        XCTAssertTrue(model.selection.isEmpty)
+    }
+}

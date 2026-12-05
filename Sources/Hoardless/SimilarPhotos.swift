@@ -223,8 +223,27 @@ final class SimilarPhotosViewModel: ObservableObject {
     }
 
     /// Selects every photo except the best one of each group.
-    func selectAllButBest() {
-        selection = Set(groups.flatMap { $0.photos.dropFirst().map(\.url) })
+    private var allButBest: Set<URL> { Set(groups.flatMap { $0.photos.dropFirst().map(\.url) }) }
+
+    /// True when exactly "all but best" is selected, so the button offers to clear it.
+    var isAllButBestSelected: Bool { !selection.isEmpty && selection == allButBest }
+
+    /// Selects every photo except the best one of each group, or clears the selection when that's already selected.
+    func toggleAllButBest() {
+        selection = isAllButBestSelected ? [] : allButBest
+    }
+
+    func isAllButBestSelected(in group: PhotoGroup) -> Bool {
+        let rest = Set(group.photos.dropFirst().map(\.url))
+        return !rest.isEmpty && rest.isSubset(of: selection) && !selection.contains(group.photos[0].url)
+    }
+
+    /// Same as `toggleAllButBest`, for one group only.
+    func toggleAllButBest(in group: PhotoGroup) {
+        let all = Set(group.photos.map(\.url))
+        let wasSelected = isAllButBestSelected(in: group)
+        selection.subtract(all)
+        if !wasSelected { selection.formUnion(group.photos.dropFirst().map(\.url)) }
     }
 
     func toggle(_ url: URL) {
@@ -345,6 +364,12 @@ struct SimilarPhotosView: View {
                             HStack {
                                 Text("\(group.photos.count) similar photos").font(.headline)
                                 Spacer()
+                                Button(model.isAllButBestSelected(in: group) ? LocalizedStringKey("Deselect") : LocalizedStringKey("Keep Best Only")) {
+                                    model.toggleAllButBest(in: group)
+                                }
+                                .buttonStyle(.link)
+                                .font(.caption)
+                                .help("Select every photo of this group except the best one, or clear them again.")
                                 Pill(text: String(localized: "\(formatBytes(group.reclaimable)) reclaimable"), color: SidebarSection.photos.color)
                             }
                             ScrollView(.horizontal, showsIndicators: false) {
@@ -411,7 +436,7 @@ struct SimilarPhotosView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Select All but Best") { model.selectAllButBest() }
+            Button(model.isAllButBestSelected ? LocalizedStringKey("Deselect All") : LocalizedStringKey("Select All but Best")) { model.toggleAllButBest() }
                 .disabled(model.groups.isEmpty || model.isScanning)
             AddToBasketButton(count: model.selection.count) { model.addSelectionToBasket() }
             Button("Move to Trash…", role: .destructive) { confirm = true }

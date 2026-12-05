@@ -211,8 +211,32 @@ final class DuplicatesViewModel: ObservableObject {
     }
 
     /// Selects every copy except the oldest one in each group.
-    func selectAllButOldest() {
-        selection = Set(groups.flatMap { $0.files.dropFirst().map(\.url) })
+    /// Every copy except the oldest one in each group.
+    private var allButOldest: Set<URL> { Set(groups.flatMap { $0.files.dropFirst().map(\.url) }) }
+
+    /// True when exactly "all but oldest" is selected, so the button offers to clear it.
+    var isAllButOldestSelected: Bool { !selection.isEmpty && selection == allButOldest }
+
+    /// Selects every copy except the oldest one in each group, or clears the selection when that's already selected.
+    func toggleAllButOldest() {
+        selection = isAllButOldestSelected ? [] : allButOldest
+    }
+
+    /// True when, in this group, every copy but the oldest is selected and the oldest isn't.
+    func isAllButOldestSelected(in group: DuplicateGroup) -> Bool {
+        let rest = Set(group.files.dropFirst().map(\.url))
+        return !rest.isEmpty && rest.isSubset(of: selection) && !selection.contains(group.files[0].url)
+    }
+
+    /// Same as `toggleAllButOldest`, for one group only.
+    func toggleAllButOldest(in group: DuplicateGroup) {
+        let all = Set(group.files.map(\.url))
+        if isAllButOldestSelected(in: group) {
+            selection.subtract(all)
+        } else {
+            selection.subtract(all)
+            selection.formUnion(group.files.dropFirst().map(\.url))
+        }
     }
 
     func toggle(_ url: URL) {
@@ -309,6 +333,12 @@ struct DuplicatesView: View {
                         HStack {
                             Text("\(group.files.count) copies of \(group.files[0].name)").fontWeight(.semibold)
                             Spacer()
+                            Button(model.isAllButOldestSelected(in: group) ? LocalizedStringKey("Deselect") : LocalizedStringKey("Keep Oldest Only")) {
+                                model.toggleAllButOldest(in: group)
+                            }
+                            .buttonStyle(.link)
+                            .font(.caption)
+                            .help("Select every copy of this file except the oldest one, or clear them again.")
                             Pill(text: String(localized: "\(formatBytes(group.wasted)) wasted"), color: SidebarSection.duplicates.color)
                         }
                     }
@@ -351,7 +381,7 @@ struct DuplicatesView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Select All but Oldest") { model.selectAllButOldest() }
+            Button(model.isAllButOldestSelected ? LocalizedStringKey("Deselect All") : LocalizedStringKey("Select All but Oldest")) { model.toggleAllButOldest() }
                 .disabled(model.groups.isEmpty || model.isScanning)
             AddToBasketButton(count: model.selection.count) { model.addSelectionToBasket() }
             Button("Move to Trash…", role: .destructive) { confirm = true }
