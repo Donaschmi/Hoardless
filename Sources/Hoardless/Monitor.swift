@@ -81,8 +81,8 @@ final class DiskMonitor: ObservableObject {
         let last = defaults.object(forKey: Prefs.lastLowSpaceAlert) as? Date ?? .distantPast
         guard Date().timeIntervalSince(last) > 86_400 else { return }
         defaults.set(Date(), forKey: Prefs.lastLowSpaceAlert)
-        notify(title: "Your disk is almost full",
-               body: "Only \(formatBytes(available)) left. Open Hoardless to free up space.")
+        notify(title: String(localized: "Your disk is almost full"),
+               body: String(localized: "Only \(formatBytes(available)) left. Open Hoardless to free up space."))
     }
 
     private func checkWeekly() {
@@ -97,8 +97,8 @@ final class DiskMonitor: ObservableObject {
         defaults.set(Date(), forKey: Prefs.lastWeeklyCheck)
         estimateJunk { size in
             guard size > 500_000_000 else { return }
-            self.notify(title: "Weekly check: \(formatBytes(size)) of junk",
-                        body: "Caches, logs and build data have piled up. Open Junk Cleaner to review and clean them.")
+            self.notify(title: String(localized: "Weekly check: \(formatBytes(size)) of junk"),
+                        body: String(localized: "Caches, logs and build data have piled up. Open Junk Cleaner to review and clean them."))
         }
     }
 
@@ -251,6 +251,7 @@ struct SettingsView: View {
                 }
             }
             ExclusionsSettings()
+            UpdateSettings()
             Section("Reminders") {
                 Toggle("Warn me when free space drops low", isOn: $lowSpaceWarning)
                 Stepper("Warn below \(lowSpaceGB) GB", value: $lowSpaceGB, in: 5...500, step: 5)

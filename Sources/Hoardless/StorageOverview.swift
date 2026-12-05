@@ -115,23 +115,23 @@ struct StorageOverviewView: View {
     private var segments: [Segment] {
         var list: [Segment] = []
         if let apps = model.apps {
-            list.append(Segment(id: "apps", label: "Applications", size: apps, colors: [Theme.palette[1].0, Theme.palette[1].1],
-                                detail: "Everything in /Applications."))
+            list.append(Segment(id: "apps", label: String(localized: "Applications"), size: apps, colors: [Theme.palette[1].0, Theme.palette[1].1],
+                                detail: String(localized: "Everything in /Applications.")))
         }
         if let home = model.home {
-            list.append(Segment(id: "home", label: "Your home folder", size: home, colors: [Theme.mint, Theme.teal],
-                                detail: model.trash.map { "Documents, downloads, app data and more. Includes \(formatBytes($0)) in the Trash." }
-                                    ?? "Documents, downloads, app data and more."))
+            list.append(Segment(id: "home", label: String(localized: "Your home folder"), size: home, colors: [Theme.mint, Theme.teal],
+                                detail: model.trash.map { String(localized: "Documents, downloads, app data and more. Includes \(formatBytes($0)) in the Trash.") }
+                                    ?? String(localized: "Documents, downloads, app data and more.")))
         }
         if let other = model.systemAndOther {
-            list.append(Segment(id: "system", label: "System Data and other", size: other,
+            list.append(Segment(id: "system", label: String(localized: "System Data and other"), size: other,
                                 colors: [Theme.palette[2].0, Theme.palette[2].1],
-                                detail: "macOS itself, swap and sleep files, caches outside your home folder, local Time Machine snapshots, other users' files, and folders Hoardless can't read."))
+                                detail: String(localized: "macOS itself, swap and sleep files, caches outside your home folder, local Time Machine snapshots, other users' files, and folders Hoardless can't read.")))
         }
         if model.purgeable > 0 {
-            list.append(Segment(id: "purgeable", label: "Purgeable", size: model.purgeable,
+            list.append(Segment(id: "purgeable", label: String(localized: "Purgeable"), size: model.purgeable,
                                 colors: [Theme.palette[5].0, Theme.palette[5].1],
-                                detail: "Space macOS frees by itself when needed: iCloud files it can download again, old snapshots and caches. Counted as available."))
+                                detail: String(localized: "Space macOS frees by itself when needed: iCloud files it can download again, old snapshots and caches. Counted as available.")))
         }
         return list
     }
@@ -164,7 +164,7 @@ struct StorageOverviewView: View {
             Spacer()
             if model.isMeasuring {
                 ProgressView().controlSize(.small)
-                Text(model.itemsSeen > 0 ? "Measuring… \(model.itemsSeen.formatted()) items" : "Measuring…")
+                (model.itemsSeen > 0 ? Text("Measuring… \(model.itemsSeen.formatted()) items") : Text("Measuring…"))
                     .foregroundStyle(.secondary)
                 Button("Stop") { model.stop() }
             } else if let reused = model.homeReusedFrom {
@@ -228,8 +228,8 @@ struct StorageOverviewView: View {
         if let snapshots = model.snapshots {
             GroupBox {
                 VStack(alignment: .leading, spacing: 6) {
-                    Label(snapshots.isEmpty ? "No local Time Machine snapshots"
-                          : "\(snapshots.count) local Time Machine snapshot\(snapshots.count == 1 ? "" : "s")",
+                    Label(snapshots.isEmpty ? String(localized: "No local Time Machine snapshots")
+                          : String(localized: "\(snapshots.count) local Time Machine snapshot(s)"),
                           systemImage: "clock.arrow.2.circlepath")
                         .font(.headline)
                     Text("Time Machine keeps hourly snapshots on your disk while your backup disk isn't connected. They count as System Data, and macOS deletes them by itself after 24 hours or when space runs low.")

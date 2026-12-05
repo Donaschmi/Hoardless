@@ -21,6 +21,17 @@ final class LargeFilesViewModel: ObservableObject {
 
     private var flag: CancelFlag?
 
+    init() {
+        _ = NotificationCenter.default.addObserver(forName: .hoardlessDidTrash, object: nil, queue: .main) { [weak self] note in
+            let urls = Set(note.userInfo?[Trash.movedURLsKey] as? [URL] ?? [])
+            Task { @MainActor in self?.files.removeAll { urls.contains($0.url) } }
+        }
+    }
+
+    func addToBasket(_ ids: Set<URL>) {
+        CleanupBasket.shared.add(files.filter { ids.contains($0.url) }.map { ($0.url, $0.size) }, source: "Large & Old Files")
+    }
+
     var visible: [FoundFile] {
         let cutoff = unusedMonths == 0 ? nil : Calendar.current.date(byAdding: .month, value: -unusedMonths, to: Date())
         return files.filter { file in
@@ -124,7 +135,7 @@ struct LargeFilesView: View {
     }
 
     private var confirmTitle: String {
-        "Move \(selection.count) file\(selection.count == 1 ? "" : "s") (\(formatBytes(selectedSize))) to the Trash?"
+        String(localized: "Move \(selection.count) file(s) (\(formatBytes(selectedSize))) to the Trash?")
     }
 
     private var filters: some View {
@@ -147,11 +158,11 @@ struct LargeFilesView: View {
 
     private func ageLabel(_ months: Int) -> String {
         switch months {
-        case 0: return "Any time"
-        case 1: return "1 month"
-        case 12: return "1 year"
-        case let m where m % 12 == 0: return "\(m / 12) years"
-        default: return "\(months) months"
+        case 0: return String(localized: "Any time")
+        case 1: return String(localized: "1 month")
+        case 12: return String(localized: "1 year")
+        case let m where m % 12 == 0: return String(localized: "\(m / 12) years")
+        default: return String(localized: "\(months) months")
         }
     }
 
@@ -187,7 +198,7 @@ struct LargeFilesView: View {
             }
             .width(min: 70, ideal: 80, max: 100)
             TableColumn("Last used", value: \.lastUsed) { file in
-                Text(file.lastUsed == .distantPast ? "Unknown"
+                Text(file.lastUsed == .distantPast ? String(localized: "Unknown")
                      : file.lastUsed.formatted(date: .abbreviated, time: .omitted))
             }
             .width(min: 90, ideal: 110, max: 140)
@@ -203,6 +214,7 @@ struct LargeFilesView: View {
                 Button("Remove Download (Keep in iCloud)") { model.removeDownloads(ids) }
             }
             Divider()
+            Button("Add to Basket") { model.addToBasket(ids) }.disabled(ids.isEmpty)
             Button("Move to Trash…") { selection = ids; confirm = true }
         } primaryAction: { ids in
             NSWorkspace.shared.activateFileViewerSelecting(Array(ids))
@@ -225,6 +237,7 @@ struct LargeFilesView: View {
             Spacer()
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(Array(selection)) }
                 .disabled(selection.isEmpty)
+            AddToBasketButton(count: selection.count) { model.addToBasket(selection) }
             Button("Move to Trash…", role: .destructive) { confirm = true }
                 .buttonStyle(.trash)
                 .disabled(selection.isEmpty)

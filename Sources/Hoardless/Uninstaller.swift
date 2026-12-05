@@ -193,8 +193,8 @@ final class UninstallerViewModel: ObservableObject {
                 self.leftovers.removeAll { result.moved.contains($0.url) }
             }
             self.message = problems.isEmpty
-                ? "Moved \(app.name) and \(result.moved.count) leftover item\(result.moved.count == 1 ? "" : "s") (\(formatBytes(freed))) to the Trash."
-                : "Some items could not be moved. " + problems.prefix(3).joined(separator: " · ")
+                ? String(localized: "Moved \(app.name) and \(result.moved.count) leftover items (\(formatBytes(freed))) to the Trash.")
+                : String(localized: "Some items could not be moved.") + " " + problems.prefix(3).joined(separator: " · ")
         }
     }
 }
@@ -204,9 +204,12 @@ struct UninstallerView: View {
     @State private var confirm = false
 
     var body: some View {
-        HSplitView {
-            appList.frame(minWidth: 260, idealWidth: 300, maxWidth: 400)
-            detail.frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+        // A plain HStack instead of HSplitView: inside NavigationSplitView, HSplitView claims its
+        // minimum width from the window and squeezes the sidebar to the left.
+        HStack(spacing: 0) {
+            appList.frame(width: 280)
+            Divider()
+            detail.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationTitle("App Uninstaller")
         .toolbar {
@@ -242,7 +245,7 @@ struct UninstallerView: View {
             appDetail(app)
         } else {
             EmptyState(section: .uninstaller, title: "Pick an app",
-                       message: model.message ?? "Hoardless removes it together with the settings, caches and other files it leaves behind.") {
+                       message: model.message.map { LocalizedStringKey($0) } ?? "Hoardless removes it together with the settings, caches and other files it leaves behind.") {
                 EmptyView()
             }
         }
@@ -259,14 +262,14 @@ struct UninstallerView: View {
                     .shadow(color: SidebarSection.uninstaller.color.opacity(0.35), radius: 8, y: 4)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(app.name).font(.title2).bold()
-                    Text([app.version.map { "Version \($0)" }, app.bundleID].compactMap { $0 }.joined(separator: " · "))
+                    Text([app.version.map { String(localized: "Version \($0)") }, app.bundleID].compactMap { $0 }.joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary)
                     Text("App: \(formatBytes(app.size))").font(.caption)
                 }
             }
             if blocked {
-                Label(app.isApple ? "Apple apps are part of macOS and can't be removed here."
-                                  : "Hoardless can't remove itself.",
+                Label(app.isApple ? LocalizedStringKey("Apple apps are part of macOS and can't be removed here.")
+                                  : LocalizedStringKey("Hoardless can't remove itself."),
                       systemImage: "lock.fill")
                     .foregroundStyle(.secondary)
             }
@@ -308,7 +311,7 @@ struct UninstallerView: View {
             }
         }
         .padding()
-        .confirmationDialog("Move \(app.name) and \(model.chosenLeftovers.count) leftover item\(model.chosenLeftovers.count == 1 ? "" : "s") to the Trash?",
+        .confirmationDialog("Move \(app.name) and \(model.chosenLeftovers.count) leftover items to the Trash?",
                             isPresented: $confirm) {
             Button("Uninstall", role: .destructive) { model.uninstall(app) }
             Button("Cancel", role: .cancel) {}

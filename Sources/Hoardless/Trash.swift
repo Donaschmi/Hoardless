@@ -42,7 +42,7 @@ enum Trash {
         var records: [HistoryEntry] = []
         for url in urls {
             if isProtected(url) {
-                failed.append(Failure(url: url, message: "Protected folder, skipped for safety."))
+                failed.append(Failure(url: url, message: String(localized: "Protected folder, skipped for safety.")))
                 continue
             }
             do {

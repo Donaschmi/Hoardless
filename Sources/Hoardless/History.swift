@@ -64,11 +64,11 @@ final class HistoryStore: ObservableObject {
             try fm.createDirectory(at: entry.original.deletingLastPathComponent(), withIntermediateDirectories: true)
             try fm.moveItem(at: trashed, to: entry.original)
             entries[index].restored = true
-            message = "Put back \(entry.name) in \(entry.folder)."
+            message = String(localized: "Put back \(entry.name) in \(entry.folder).")
             save()
             NotificationCenter.default.post(name: .hoardlessDidTrash, object: nil)
         } catch {
-            message = "Couldn't put back \(entry.name): \(error.localizedDescription)"
+            message = String(localized: "Couldn't put back \(entry.name): \(error.localizedDescription)")
         }
     }
 
@@ -164,7 +164,7 @@ struct HistoryView: View {
                 Text(entry.name)
                     .strikethrough(!entry.restored && !entry.stillInTrash, color: .secondary)
                     .lineLimit(1).truncationMode(.middle)
-                Text([entry.folder, entry.reason].filter { !$0.isEmpty }.joined(separator: " · "))
+                Text([entry.folder, String(localized: String.LocalizationValue(entry.reason))].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
             Spacer()
@@ -177,7 +177,7 @@ struct HistoryView: View {
                     .buttonStyle(.gradient(.history, compact: true))
                     .frame(width: 90)
             } else {
-                Text(entry.stillInTrash ? "Spot taken" : "Trash emptied")
+                Text(entry.stillInTrash ? LocalizedStringKey("Spot taken") : LocalizedStringKey("Trash emptied"))
                     .font(.caption).foregroundStyle(.secondary).frame(width: 90)
             }
         }

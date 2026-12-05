@@ -47,9 +47,9 @@ enum DuplicateFinder {
     /// then a full SHA-256, so only real duplicates end up together.
     static func find(in root: URL, minSize: Int64, cancel: CancelFlag,
                      progress: @escaping @Sendable (String) -> Void) -> [DuplicateGroup] {
-        progress("Listing files…")
+        progress(String(localized: "Listing files…"))
         let all = FileCollector.collect(in: root, minSize: minSize, cancel: cancel) { n in
-            progress("Listing files… \(n.formatted()) items")
+            progress(String(localized: "Listing files… \(n.formatted()) items"))
         }
         return find(among: all, cancel: cancel, progress: progress)
     }
@@ -62,7 +62,7 @@ enum DuplicateFinder {
 
         let bySize = Dictionary(grouping: files, by: \.size).values.filter { $0.count > 1 }
         let candidates = bySize.reduce(0) { $0 + $1.count }
-        progress("Comparing \(candidates.formatted()) files with matching sizes…")
+        progress(String(localized: "Comparing \(candidates.formatted()) files with matching sizes…"))
 
         let lock = NSLock()
         var groups: [DuplicateGroup] = []
@@ -129,6 +129,45 @@ final class DuplicatesViewModel: ObservableObject {
 
     private var flag: CancelFlag?
 
+    init() {
+        _ = NotificationCenter.default.addObserver(forName: .hoardlessDidTrash, object: nil, queue: .main) { [weak self] note in
+            let urls = Set(note.userInfo?[Trash.movedURLsKey] as? [URL] ?? [])
+            Task { @MainActor in self?.forget(urls) }
+        }
+    }
+
+    private func forget(_ moved: Set<URL>) {
+        guard !moved.isEmpty else { return }
+        groups = groups.compactMap { group in
+            var g = group
+            g.files.removeAll { moved.contains($0.url) }
+            return g.files.count > 1 ? g : nil
+        }
+        selection.subtract(moved)
+    }
+
+    /// Adds the selected copies to the basket, always leaving at least one copy of each file out of it.
+    func addSelectionToBasket() {
+        let basket = CleanupBasket.shared
+        var picked: [(url: URL, size: Int64)] = []
+        var keptBack = 0
+        for group in groups {
+            let inBasket = group.files.filter { basket.contains($0.url) }.count
+            var room = max(group.files.count - 1 - inBasket, 0)
+            for file in group.files where selection.contains(file.url) && !basket.contains(file.url) {
+                if room > 0 {
+                    picked.append((file.url, file.size))
+                    room -= 1
+                } else {
+                    keptBack += 1
+                }
+            }
+        }
+        basket.add(picked, source: "Duplicates")
+        message = String(localized: "Added \(picked.count) file(s) to the basket.")
+            + (keptBack > 0 ? " " + String(localized: "Kept \(keptBack) out so one copy of every file stays.") : "")
+    }
+
     var totalWasted: Int64 { groups.reduce(0) { $0 + $1.wasted } }
 
     var selectedSize: Int64 {
@@ -143,7 +182,7 @@ final class DuplicatesViewModel: ObservableObject {
         isScanning = true
         message = nil
         selection = []
-        status = "Listing files…"
+        status = String(localized: "Listing files…")
         let folder = self.folder
         let minSize = self.minSize
         let box = WeakBox(self)
@@ -152,7 +191,7 @@ final class DuplicatesViewModel: ObservableObject {
         }
         Task {
             guard let listed = await IndexedFiles.files(in: folder, minSize: minSize, fresh: fresh, cancel: flag,
-                                                        progress: { n in report("Listing files… \(n.formatted()) items") }),
+                                                        progress: { n in report(String(localized: "Listing files… \(n.formatted()) items")) }),
                   !flag.isCancelled else { return }
             let all = listed.files
             let found = await Task.detached(priority: .userInitiated) {
@@ -172,8 +211,32 @@ final class DuplicatesViewModel: ObservableObject {
     }
 
     /// Selects every copy except the oldest one in each group.
-    func selectAllButOldest() {
-        selection = Set(groups.flatMap { $0.files.dropFirst().map(\.url) })
+    /// Every copy except the oldest one in each group.
+    private var allButOldest: Set<URL> { Set(groups.flatMap { $0.files.dropFirst().map(\.url) }) }
+
+    /// True when exactly "all but oldest" is selected, so the button offers to clear it.
+    var isAllButOldestSelected: Bool { !selection.isEmpty && selection == allButOldest }
+
+    /// Selects every copy except the oldest one in each group, or clears the selection when that's already selected.
+    func toggleAllButOldest() {
+        selection = isAllButOldestSelected ? [] : allButOldest
+    }
+
+    /// True when, in this group, every copy but the oldest is selected and the oldest isn't.
+    func isAllButOldestSelected(in group: DuplicateGroup) -> Bool {
+        let rest = Set(group.files.dropFirst().map(\.url))
+        return !rest.isEmpty && rest.isSubset(of: selection) && !selection.contains(group.files[0].url)
+    }
+
+    /// Same as `toggleAllButOldest`, for one group only.
+    func toggleAllButOldest(in group: DuplicateGroup) {
+        let all = Set(group.files.map(\.url))
+        if isAllButOldestSelected(in: group) {
+            selection.subtract(all)
+        } else {
+            selection.subtract(all)
+            selection.formUnion(group.files.dropFirst().map(\.url))
+        }
     }
 
     func toggle(_ url: URL) {
@@ -202,9 +265,9 @@ final class DuplicatesViewModel: ObservableObject {
             return g.files.count > 1 ? g : nil
         }
         selection.subtract(moved)
-        var parts = ["Moved \(result.moved.count) file\(result.moved.count == 1 ? "" : "s") to the Trash."]
-        if skippedGroups > 0 { parts.append("Kept one copy in \(skippedGroups) group\(skippedGroups == 1 ? "" : "s") where all copies were selected.") }
-        if !result.failed.isEmpty { parts.append("\(result.failed.count) could not be moved.") }
+        var parts = [String(localized: "Moved \(result.moved.count) file(s) to the Trash.")]
+        if skippedGroups > 0 { parts.append(String(localized: "Kept one copy in \(skippedGroups) group(s) where all copies were selected.")) }
+        if !result.failed.isEmpty { parts.append(String(localized: "\(result.failed.count) could not be moved.")) }
         message = parts.joined(separator: " ")
     }
 }
@@ -235,7 +298,7 @@ struct DuplicatesView: View {
         }
         .navigationTitle("Duplicates")
         .quickLookPreview($preview)
-        .confirmationDialog("Move \(model.selection.count) duplicate\(model.selection.count == 1 ? "" : "s") (\(formatBytes(model.selectedSize))) to the Trash?",
+        .confirmationDialog("Move \(model.selection.count) duplicate(s) (\(formatBytes(model.selectedSize))) to the Trash?",
                             isPresented: $confirm) {
             Button("Move to Trash", role: .destructive) { model.trashSelected() }
             Button("Cancel", role: .cancel) {}
@@ -270,7 +333,13 @@ struct DuplicatesView: View {
                         HStack {
                             Text("\(group.files.count) copies of \(group.files[0].name)").fontWeight(.semibold)
                             Spacer()
-                            Pill(text: "\(formatBytes(group.wasted)) wasted", color: SidebarSection.duplicates.color)
+                            Button(model.isAllButOldestSelected(in: group) ? LocalizedStringKey("Deselect") : LocalizedStringKey("Keep Oldest Only")) {
+                                model.toggleAllButOldest(in: group)
+                            }
+                            .buttonStyle(.link)
+                            .font(.caption)
+                            .help("Select every copy of this file except the oldest one, or clear them again.")
+                            Pill(text: String(localized: "\(formatBytes(group.wasted)) wasted"), color: SidebarSection.duplicates.color)
                         }
                     }
                 }
@@ -312,8 +381,9 @@ struct DuplicatesView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Select All but Oldest") { model.selectAllButOldest() }
+            Button(model.isAllButOldestSelected ? LocalizedStringKey("Deselect All") : LocalizedStringKey("Select All but Oldest")) { model.toggleAllButOldest() }
                 .disabled(model.groups.isEmpty || model.isScanning)
+            AddToBasketButton(count: model.selection.count) { model.addSelectionToBasket() }
             Button("Move to Trash…", role: .destructive) { confirm = true }
                 .buttonStyle(.trash)
                 .disabled(model.selection.isEmpty || model.isScanning)

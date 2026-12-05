@@ -50,8 +50,10 @@ struct ExplorerView: View {
 
     private var trashTitle: String {
         let size = pendingTrash.reduce(0) { $0 + $1.size }
-        let what = pendingTrash.count == 1 ? "“\(pendingTrash[0].name)”" : "\(pendingTrash.count) items"
-        return "Move \(what) (\(formatBytes(size))) to the Trash?"
+        if pendingTrash.count == 1 {
+            return String(localized: "Move “\(pendingTrash[0].name)” (\(formatBytes(size))) to the Trash?")
+        }
+        return String(localized: "Move \(pendingTrash.count) items (\(formatBytes(size))) to the Trash?")
     }
 
     private func askTrash(_ nodes: [FileNode]) {
@@ -87,7 +89,7 @@ struct ExplorerView: View {
                 }
                 Spacer()
                 if !model.liveItems.isEmpty {
-                    Pill(text: "\(formatBytes(model.liveNode.size)) so far", color: SidebarSection.explorer.color)
+                    Pill(text: String(localized: "\(formatBytes(model.liveNode.size)) so far"), color: SidebarSection.explorer.color)
                 }
             }
             .padding(.horizontal, 16)
@@ -178,6 +180,7 @@ struct ExplorerView: View {
                 Button("Remove Download (Keep in iCloud)") { model.removeDownloads(nodes) }
             }
             Divider()
+            Button("Add to Basket") { model.addToBasket(nodes) }.disabled(nodes.isEmpty)
             Button("Move to Trash…") { askTrash(nodes) }
         } primaryAction: { ids in
             if let node = model.nodes(for: ids).first { model.open(node) }
@@ -201,6 +204,7 @@ struct ExplorerView: View {
             }
             Spacer()
             Button("Show in Finder") { model.reveal(selected) }.disabled(selected.isEmpty)
+            AddToBasketButton(count: selected.count) { model.addToBasket(selected) }
             Button("Move to Trash…", role: .destructive) { askTrash(selected) }
                 .buttonStyle(.trash)
                 .disabled(selected.isEmpty)
