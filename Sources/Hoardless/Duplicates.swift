@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import QuickLook
 import CryptoKit
 
 /// Files with identical content.
@@ -211,6 +212,7 @@ final class DuplicatesViewModel: ObservableObject {
 struct DuplicatesView: View {
     @ObservedObject var model: DuplicatesViewModel
     @State private var confirm = false
+    @State private var preview: URL?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -232,6 +234,7 @@ struct DuplicatesView: View {
             bottomBar
         }
         .navigationTitle("Duplicates")
+        .quickLookPreview($preview)
         .confirmationDialog("Move \(model.selection.count) duplicate\(model.selection.count == 1 ? "" : "s") (\(formatBytes(model.selectedSize))) to the Trash?",
                             isPresented: $confirm) {
             Button("Move to Trash", role: .destructive) { model.trashSelected() }
@@ -295,6 +298,7 @@ struct DuplicatesView: View {
         }
         .contextMenu {
             Button("Open") { NSWorkspace.shared.open(file.url) }
+            Button("Quick Look") { preview = file.url }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
         }
     }

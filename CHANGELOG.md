@@ -14,6 +14,11 @@ All notable changes to Hoardless. The format follows [Keep a Changelog](https://
 
 - Disk Explorer shows folders in the map as soon as they're scanned, instead of a spinner until the end.
 
+- Storage Overview: splits the disk into Applications, your home folder, System Data and purgeable space, explains what System Data holds, and lists local Time Machine snapshots.
+- Remove Download (Keep in iCloud) in Disk Explorer and Large & Old Files: frees the local copy of iCloud Drive files without deleting them.
+- Quick Look: press Space (or use the context menu) to preview the selected file in Disk Explorer and Large & Old Files; Quick Look in the Duplicates and Similar Photos context menus.
+- Settings › Never scan: folders that are never scanned or suggested for removal.
+
 ### Changed
 
 - Faster scanning: folders are read in bulk (`getattrlistbulk`) by a pool of workers that share the work evenly, so one huge folder no longer runs on a single core.

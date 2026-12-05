@@ -250,6 +250,7 @@ struct SettingsView: View {
                     Text(loginError).font(.caption).foregroundStyle(.orange)
                 }
             }
+            ExclusionsSettings()
             Section("Reminders") {
                 Toggle("Warn me when free space drops low", isOn: $lowSpaceWarning)
                 Stepper("Warn below \(lowSpaceGB) GB", value: $lowSpaceGB, in: 5...500, step: 5)

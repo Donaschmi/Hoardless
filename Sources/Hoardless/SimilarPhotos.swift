@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import QuickLook
 import ImageIO
 
 /// A photo with its perceptual fingerprint.
@@ -249,6 +250,7 @@ struct Thumbnail: View {
 struct SimilarPhotosView: View {
     @ObservedObject var model: SimilarPhotosViewModel
     @State private var confirm = false
+    @State private var preview: URL?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -271,6 +273,7 @@ struct SimilarPhotosView: View {
             bottomBar
         }
         .navigationTitle("Similar Photos")
+        .quickLookPreview($preview)
         .confirmationDialog("Move \(model.selection.count) photo\(model.selection.count == 1 ? "" : "s") (\(formatBytes(model.selectedSize))) to the Trash?",
                             isPresented: $confirm) {
             Button("Move to Trash", role: .destructive) { model.trashSelected() }
@@ -349,6 +352,7 @@ struct SimilarPhotosView: View {
                 .onTapGesture { model.toggle(photo.url) }
                 .contextMenu {
                     Button("Open") { NSWorkspace.shared.open(photo.url) }
+                    Button("Quick Look") { preview = photo.url }
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([photo.url]) }
                 }
             Text(photo.name).font(.caption).lineLimit(1).truncationMode(.middle)
