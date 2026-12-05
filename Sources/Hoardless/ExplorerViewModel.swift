@@ -11,6 +11,10 @@ final class ExplorerViewModel: ObservableObject {
     @Published var failures: [Trash.Failure] = []
     /// Bumped whenever the tree changes in place, so views redraw.
     @Published var revision = 0
+    /// Items of the folder being scanned whose size is already final, biggest first, shown while scanning.
+    @Published var liveItems: [FileNode] = []
+    /// When the shown results came from an earlier scan (made in this or another screen).
+    @Published var reusedFrom: Date?
 
     private var scanTask: Task<Void, Never>?
     private var scanWork: Task<FileNode?, Never>?
@@ -28,20 +32,33 @@ final class ExplorerViewModel: ObservableObject {
     }
 
     func scanHome() {
-        scan(FileManager.default.homeDirectoryForCurrentUser)
+        scan(FileManager.default.homeDirectoryForCurrentUser, fresh: false)
     }
 
     func rescan() {
         if let url = root?.url { scan(url) }
     }
 
-    func scan(_ url: URL) {
+    /// Scans `url`. Unless `fresh` is set, a recent scan of exactly this folder is reused.
+    func scan(_ url: URL, fresh: Bool = true) {
         scanTask?.cancel()
         scanWork?.cancel()
+        failures = []
+
+        if !fresh, let cached = ScanIndex.shared.node(for: url), cached === ScanIndex.shared.root {
+            root = cached
+            current = cached
+            reusedFrom = ScanIndex.shared.date
+            isScanning = false
+            revision += 1
+            return
+        }
+
         isScanning = true
         filesScanned = 0
         currentPath = url.path
-        failures = []
+        liveItems = []
+        reusedFrom = nil
 
         let box = WeakBox(self)
 
@@ -51,10 +68,16 @@ final class ExplorerViewModel: ObservableObject {
                 box.value?.currentPath = path
             }
         }
+        let live: @Sendable ([FileNode]) -> Void = { items in
+            Task { @MainActor in
+                guard let model = box.value, model.isScanning else { return }
+                model.liveItems = (model.liveItems + items).sorted { $0.size > $1.size }
+            }
+        }
 
         // Detached so the scan runs off the main thread; cancelled explicitly in stop().
         let work = Task.detached(priority: .userInitiated) { () -> FileNode? in
-            let scanner = DiskScanner(onProgress: report)
+            let scanner = DiskScanner(onProgress: report, onTopLevelItems: live)
             let node = await withTaskCancellationHandler {
                 scanner.scan(url)
             } onCancel: {
@@ -70,7 +93,9 @@ final class ExplorerViewModel: ObservableObject {
             if let result {
                 self.root = result
                 self.current = result
+                ScanIndex.shared.store(result, graft: false)
             }
+            self.liveItems = []
             self.isScanning = false
         }
     }
@@ -80,6 +105,7 @@ final class ExplorerViewModel: ObservableObject {
         scanWork = nil
         scanTask?.cancel()
         scanTask = nil
+        liveItems = []
         isScanning = false
     }
 
@@ -108,6 +134,14 @@ final class ExplorerViewModel: ObservableObject {
         }
         failures = result.failed
         revision += 1
+    }
+
+    /// Placeholder node holding the items finished so far, for the live treemap.
+    var liveNode: FileNode {
+        let node = FileNode(url: URL(fileURLWithPath: currentPath), isDirectory: true)
+        node.children = liveItems
+        node.size = liveItems.reduce(0) { $0 + $1.size }
+        return node
     }
 
     func nodes(for ids: Set<URL>) -> [FileNode] {

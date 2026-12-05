@@ -12,6 +12,13 @@ All notable changes to Hoardless. The format follows [Keep a Changelog](https://
 - Full Disk Access check: a banner explains what's hidden without it and opens the right Settings pane; the Junk Cleaner and Settings show it too.
 - Unit tests (`swift test`) for the protected-folder check, the scanner, duplicates and the treemap layout, run on every pull request.
 
+- Disk Explorer shows folders in the map as soon as they're scanned, instead of a spinner until the end.
+
+### Changed
+
+- Faster scanning: folders are read in bulk (`getattrlistbulk`) by a pool of workers that share the work evenly, so one huge folder no longer runs on a single core.
+- One shared scan: Large & Old Files, Duplicates and Similar Photos reuse a recent scan from any screen (up to 15 minutes old) and start right away. Scan forces a fresh look.
+
 ### Fixed
 
 - Hard links and APFS clones are counted once in the Disk Explorer, so folder sizes are no longer inflated. They show a link icon.

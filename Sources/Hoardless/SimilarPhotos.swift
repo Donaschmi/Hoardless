@@ -63,9 +63,19 @@ enum SimilarPhotoFinder {
     static func find(in root: URL, maxDistance: Int, cancel: CancelFlag,
                      progress: @escaping @Sendable (String) -> Void) -> [PhotoGroup] {
         progress("Looking for photos…")
-        let files = FileCollector.collect(in: root, minSize: 20_000, cancel: cancel) { n in
+        let all = FileCollector.collect(in: root, minSize: minPhotoSize, cancel: cancel) { n in
             progress("Looking for photos… \(n.formatted()) items")
-        }.filter { extensions.contains($0.url.pathExtension.lowercased()) }
+        }
+        return find(among: all, maxDistance: maxDistance, cancel: cancel, progress: progress)
+    }
+
+    /// Smallest file considered a photo; smaller images are icons and thumbnails.
+    static let minPhotoSize: Int64 = 20_000
+
+    /// Groups look-alike photos among the given files (other kinds of files are ignored).
+    static func find(among all: [FoundFile], maxDistance: Int, cancel: CancelFlag,
+                     progress: @escaping @Sendable (String) -> Void) -> [PhotoGroup] {
+        let files = FileCollector.droppingHardLinks(all).filter { extensions.contains($0.url.pathExtension.lowercased()) }
 
         progress("Comparing \(files.count.formatted()) photos…")
         var photos = [PhotoInfo?](repeating: nil, count: files.count)
@@ -126,6 +136,8 @@ final class SimilarPhotosViewModel: ObservableObject {
     @Published var hasScanned = false
     @Published var status = ""
     @Published var message: String?
+    /// When the file list came from an earlier scan instead of a fresh one.
+    @Published var reusedFrom: Date?
 
     private var flag: CancelFlag?
 
@@ -133,13 +145,15 @@ final class SimilarPhotosViewModel: ObservableObject {
         groups.flatMap(\.photos).filter { selection.contains($0.url) }.reduce(0) { $0 + $1.size }
     }
 
-    func scan() {
+    /// Searches `folder`. Unless `fresh` is set, a recent scan from any screen is reused.
+    func scan(fresh: Bool = false) {
         flag?.cancel()
         let flag = CancelFlag()
         self.flag = flag
         isScanning = true
         message = nil
         selection = []
+        status = "Looking for photos…"
         let folder = self.folder
         let distance = maxDistance
         let box = WeakBox(self)
@@ -147,11 +161,17 @@ final class SimilarPhotosViewModel: ObservableObject {
             Task { @MainActor in box.value?.status = text }
         }
         Task {
+            guard let listed = await IndexedFiles.files(in: folder, minSize: SimilarPhotoFinder.minPhotoSize, fresh: fresh,
+                                                        cancel: flag,
+                                                        progress: { n in report("Looking for photos… \(n.formatted()) items") }),
+                  !flag.isCancelled else { return }
+            let all = listed.files
             let found = await Task.detached(priority: .userInitiated) {
-                SimilarPhotoFinder.find(in: folder, maxDistance: distance, cancel: flag, progress: report)
+                SimilarPhotoFinder.find(among: all, maxDistance: distance, cancel: flag, progress: report)
             }.value
             guard !flag.isCancelled else { return }
             self.groups = found
+            self.reusedFrom = listed.reusedFrom
             self.isScanning = false
             self.hasScanned = true
         }
@@ -232,9 +252,9 @@ struct SimilarPhotosView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            FolderScanHeader(folder: model.folder, isScanning: model.isScanning,
+            FolderScanHeader(folder: model.folder, isScanning: model.isScanning, reusedFrom: model.reusedFrom,
                              onChange: { model.folder = $0; model.scan() },
-                             onScan: { model.scan() }, onStop: { model.stop() })
+                             onScan: { model.scan(fresh: true) }, onStop: { model.stop() })
             HStack {
                 Picker("Match", selection: $model.maxDistance) {
                     ForEach(SimilarPhotosViewModel.strictness, id: \.distance) { Text($0.label).tag($0.distance) }

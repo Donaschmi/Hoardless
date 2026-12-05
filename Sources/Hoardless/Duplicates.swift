@@ -50,7 +50,12 @@ enum DuplicateFinder {
         let all = FileCollector.collect(in: root, minSize: minSize, cancel: cancel) { n in
             progress("Listing files… \(n.formatted()) items")
         }
+        return find(among: all, cancel: cancel, progress: progress)
+    }
 
+    /// Groups the given files by identical content.
+    static func find(among all: [FoundFile], cancel: CancelFlag,
+                     progress: @escaping @Sendable (String) -> Void) -> [DuplicateGroup] {
         // Hard links point at the same data; deleting one frees nothing, so keep one path per inode.
         let files = FileCollector.droppingHardLinks(all)
 
@@ -118,6 +123,8 @@ final class DuplicatesViewModel: ObservableObject {
     @Published var hasScanned = false
     @Published var status = ""
     @Published var message: String?
+    /// When the file list came from an earlier scan instead of a fresh one.
+    @Published var reusedFrom: Date?
 
     private var flag: CancelFlag?
 
@@ -127,13 +134,15 @@ final class DuplicatesViewModel: ObservableObject {
         groups.reduce(0) { $0 + $1.freed(selecting: selection) }
     }
 
-    func scan() {
+    /// Searches `folder`. Unless `fresh` is set, a recent scan from any screen is reused.
+    func scan(fresh: Bool = false) {
         flag?.cancel()
         let flag = CancelFlag()
         self.flag = flag
         isScanning = true
         message = nil
         selection = []
+        status = "Listing files…"
         let folder = self.folder
         let minSize = self.minSize
         let box = WeakBox(self)
@@ -141,11 +150,16 @@ final class DuplicatesViewModel: ObservableObject {
             Task { @MainActor in box.value?.status = text }
         }
         Task {
+            guard let listed = await IndexedFiles.files(in: folder, minSize: minSize, fresh: fresh, cancel: flag,
+                                                        progress: { n in report("Listing files… \(n.formatted()) items") }),
+                  !flag.isCancelled else { return }
+            let all = listed.files
             let found = await Task.detached(priority: .userInitiated) {
-                DuplicateFinder.find(in: folder, minSize: minSize, cancel: flag, progress: report)
+                DuplicateFinder.find(among: all, cancel: flag, progress: report)
             }.value
             guard !flag.isCancelled else { return }
             self.groups = found
+            self.reusedFrom = listed.reusedFrom
             self.isScanning = false
             self.hasScanned = true
         }
@@ -200,9 +214,9 @@ struct DuplicatesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            FolderScanHeader(folder: model.folder, isScanning: model.isScanning,
+            FolderScanHeader(folder: model.folder, isScanning: model.isScanning, reusedFrom: model.reusedFrom,
                              onChange: { model.folder = $0; model.scan() },
-                             onScan: { model.scan() }, onStop: { model.stop() })
+                             onScan: { model.scan(fresh: true) }, onStop: { model.stop() })
             HStack {
                 Picker("Ignore files smaller than", selection: $model.minSize) {
                     ForEach(DuplicatesViewModel.sizeOptions, id: \.self) { Text(formatBytes($0)).tag($0) }
