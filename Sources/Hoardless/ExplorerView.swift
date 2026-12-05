@@ -178,6 +178,7 @@ struct ExplorerView: View {
                 Button("Remove Download (Keep in iCloud)") { model.removeDownloads(nodes) }
             }
             Divider()
+            Button("Add to Basket") { model.addToBasket(nodes) }.disabled(nodes.isEmpty)
             Button("Move to Trash…") { askTrash(nodes) }
         } primaryAction: { ids in
             if let node = model.nodes(for: ids).first { model.open(node) }
@@ -201,6 +202,7 @@ struct ExplorerView: View {
             }
             Spacer()
             Button("Show in Finder") { model.reveal(selected) }.disabled(selected.isEmpty)
+            AddToBasketButton(count: selected.count) { model.addToBasket(selected) }
             Button("Move to Trash…", role: .destructive) { askTrash(selected) }
                 .buttonStyle(.trash)
                 .disabled(selected.isEmpty)

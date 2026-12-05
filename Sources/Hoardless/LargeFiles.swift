@@ -21,6 +21,17 @@ final class LargeFilesViewModel: ObservableObject {
 
     private var flag: CancelFlag?
 
+    init() {
+        _ = NotificationCenter.default.addObserver(forName: .hoardlessDidTrash, object: nil, queue: .main) { [weak self] note in
+            let urls = Set(note.userInfo?[Trash.movedURLsKey] as? [URL] ?? [])
+            Task { @MainActor in self?.files.removeAll { urls.contains($0.url) } }
+        }
+    }
+
+    func addToBasket(_ ids: Set<URL>) {
+        CleanupBasket.shared.add(files.filter { ids.contains($0.url) }.map { ($0.url, $0.size) }, source: "Large & Old Files")
+    }
+
     var visible: [FoundFile] {
         let cutoff = unusedMonths == 0 ? nil : Calendar.current.date(byAdding: .month, value: -unusedMonths, to: Date())
         return files.filter { file in
@@ -203,6 +214,7 @@ struct LargeFilesView: View {
                 Button("Remove Download (Keep in iCloud)") { model.removeDownloads(ids) }
             }
             Divider()
+            Button("Add to Basket") { model.addToBasket(ids) }.disabled(ids.isEmpty)
             Button("Move to Trash…") { selection = ids; confirm = true }
         } primaryAction: { ids in
             NSWorkspace.shared.activateFileViewerSelecting(Array(ids))
@@ -225,6 +237,7 @@ struct LargeFilesView: View {
             Spacer()
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(Array(selection)) }
                 .disabled(selection.isEmpty)
+            AddToBasketButton(count: selection.count) { model.addToBasket(selection) }
             Button("Move to Trash…", role: .destructive) { confirm = true }
                 .buttonStyle(.trash)
                 .disabled(selection.isEmpty)

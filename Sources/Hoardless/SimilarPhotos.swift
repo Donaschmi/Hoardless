@@ -142,6 +142,45 @@ final class SimilarPhotosViewModel: ObservableObject {
 
     private var flag: CancelFlag?
 
+    init() {
+        _ = NotificationCenter.default.addObserver(forName: .hoardlessDidTrash, object: nil, queue: .main) { [weak self] note in
+            let urls = Set(note.userInfo?[Trash.movedURLsKey] as? [URL] ?? [])
+            Task { @MainActor in self?.forget(urls) }
+        }
+    }
+
+    private func forget(_ moved: Set<URL>) {
+        guard !moved.isEmpty else { return }
+        groups = groups.compactMap { group in
+            var g = group
+            g.photos.removeAll { moved.contains($0.url) }
+            return g.photos.count > 1 ? g : nil
+        }
+        selection.subtract(moved)
+    }
+
+    /// Adds the selected photos to the basket, always leaving at least one photo of each group out of it.
+    func addSelectionToBasket() {
+        let basket = CleanupBasket.shared
+        var picked: [(url: URL, size: Int64)] = []
+        var keptBack = 0
+        for group in groups {
+            let inBasket = group.photos.filter { basket.contains($0.url) }.count
+            var room = max(group.photos.count - 1 - inBasket, 0)
+            for photo in group.photos where selection.contains(photo.url) && !basket.contains(photo.url) {
+                if room > 0 {
+                    picked.append((photo.url, photo.size))
+                    room -= 1
+                } else {
+                    keptBack += 1
+                }
+            }
+        }
+        basket.add(picked, source: "Similar Photos")
+        message = "Added \(picked.count) photo(s) to the basket."
+            + (keptBack > 0 ? " Kept \(keptBack) out so one photo of every group stays." : "")
+    }
+
     var selectedSize: Int64 {
         groups.flatMap(\.photos).filter { selection.contains($0.url) }.reduce(0) { $0 + $1.size }
     }
@@ -374,6 +413,7 @@ struct SimilarPhotosView: View {
             Spacer()
             Button("Select All but Best") { model.selectAllButBest() }
                 .disabled(model.groups.isEmpty || model.isScanning)
+            AddToBasketButton(count: model.selection.count) { model.addSelectionToBasket() }
             Button("Move to Trash…", role: .destructive) { confirm = true }
                 .buttonStyle(.trash)
                 .disabled(model.selection.isEmpty || model.isScanning)

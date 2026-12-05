@@ -17,6 +17,30 @@ final class ExplorerViewModel: ObservableObject {
     @Published var reusedFrom: Date?
 
     private var scanTask: Task<Void, Never>?
+
+    init() {
+        // Items trashed from another screen (or the basket) leave this tree too.
+        _ = NotificationCenter.default.addObserver(forName: .hoardlessDidTrash, object: nil, queue: .main) { [weak self] note in
+            let urls = note.userInfo?[Trash.movedURLsKey] as? [URL] ?? []
+            Task { @MainActor in self?.forget(urls) }
+        }
+    }
+
+    private func forget(_ urls: [URL]) {
+        guard let root, !urls.isEmpty else { return }
+        var changed = false
+        for url in urls {
+            if let node = root.descendant(at: url), node !== root {
+                node.removeFromTree()
+                changed = true
+            }
+        }
+        if changed { revision += 1 }
+    }
+
+    func addToBasket(_ nodes: [FileNode]) {
+        CleanupBasket.shared.add(nodes.map { ($0.url, $0.size) }, source: "Disk Explorer")
+    }
     private var scanWork: Task<FileNode?, Never>?
 
     func chooseFolder() {

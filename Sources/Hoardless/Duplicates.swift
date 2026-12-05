@@ -129,6 +129,45 @@ final class DuplicatesViewModel: ObservableObject {
 
     private var flag: CancelFlag?
 
+    init() {
+        _ = NotificationCenter.default.addObserver(forName: .hoardlessDidTrash, object: nil, queue: .main) { [weak self] note in
+            let urls = Set(note.userInfo?[Trash.movedURLsKey] as? [URL] ?? [])
+            Task { @MainActor in self?.forget(urls) }
+        }
+    }
+
+    private func forget(_ moved: Set<URL>) {
+        guard !moved.isEmpty else { return }
+        groups = groups.compactMap { group in
+            var g = group
+            g.files.removeAll { moved.contains($0.url) }
+            return g.files.count > 1 ? g : nil
+        }
+        selection.subtract(moved)
+    }
+
+    /// Adds the selected copies to the basket, always leaving at least one copy of each file out of it.
+    func addSelectionToBasket() {
+        let basket = CleanupBasket.shared
+        var picked: [(url: URL, size: Int64)] = []
+        var keptBack = 0
+        for group in groups {
+            let inBasket = group.files.filter { basket.contains($0.url) }.count
+            var room = max(group.files.count - 1 - inBasket, 0)
+            for file in group.files where selection.contains(file.url) && !basket.contains(file.url) {
+                if room > 0 {
+                    picked.append((file.url, file.size))
+                    room -= 1
+                } else {
+                    keptBack += 1
+                }
+            }
+        }
+        basket.add(picked, source: "Duplicates")
+        message = "Added \(picked.count) file(s) to the basket."
+            + (keptBack > 0 ? " Kept \(keptBack) out so one copy of every file stays." : "")
+    }
+
     var totalWasted: Int64 { groups.reduce(0) { $0 + $1.wasted } }
 
     var selectedSize: Int64 {
@@ -314,6 +353,7 @@ struct DuplicatesView: View {
             Spacer()
             Button("Select All but Oldest") { model.selectAllButOldest() }
                 .disabled(model.groups.isEmpty || model.isScanning)
+            AddToBasketButton(count: model.selection.count) { model.addSelectionToBasket() }
             Button("Move to Trash…", role: .destructive) { confirm = true }
                 .buttonStyle(.trash)
                 .disabled(model.selection.isEmpty || model.isScanning)

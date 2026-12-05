@@ -9,6 +9,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     case junk = "Junk Cleaner"
     case uninstaller = "App Uninstaller"
     case startup = "Login Items"
+    case basket = "Cleanup Basket"
     case history = "Cleanup History"
 
     var id: String { rawValue }
@@ -23,6 +24,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         case .junk: return "sparkles"
         case .uninstaller: return "trash.square"
         case .startup: return "power"
+        case .basket: return "basket.fill"
         case .history: return "clock.arrow.circlepath"
         }
     }
@@ -38,6 +40,7 @@ struct ContentView: View {
     @StateObject private var loginItems = LoginItemsViewModel()
     @StateObject private var uninstaller = UninstallerViewModel()
     @StateObject private var overview = StorageOverviewModel()
+    @ObservedObject private var basket = CleanupBasket.shared
 
     var body: some View {
         NavigationSplitView {
@@ -45,9 +48,10 @@ struct ContentView: View {
                 List(SidebarSection.allCases, selection: $section) { item in
                     HStack(spacing: 10) {
                         SectionIcon(section: item)
-                        Text(item.rawValue)
+                        Text(LocalizedStringKey(item.rawValue))
                     }
                     .padding(.vertical, 3)
+                    .badge(item == .basket ? basket.items.count : 0)
                     .tag(item)
                 }
                 VolumeUsageView()
@@ -57,6 +61,7 @@ struct ContentView: View {
         } detail: {
             let current = section ?? .explorer
             VStack(spacing: 0) {
+                UpdateBanner()
                 FullDiskAccessBanner()
                 ScreenHeader(section: current)
                 Divider()
@@ -70,6 +75,7 @@ struct ContentView: View {
                     case .junk: JunkCleanerView(model: junk)
                     case .uninstaller: UninstallerView(model: uninstaller)
                     case .startup: LoginItemsView(model: loginItems)
+                    case .basket: CleanupBasketView()
                     case .history: HistoryView()
                     }
                 }
