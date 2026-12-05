@@ -20,7 +20,7 @@ All notable changes to Hoardless. The format follows [Keep a Changelog](https://
 - Settings › Never scan: folders that are never scanned or suggested for removal.
 
 - Cleanup Basket: collect items with Add to Basket in Disk Explorer, Large & Old Files, Duplicates and Similar Photos, then review them and move them to the Trash together. Duplicates and Similar Photos always leave one copy out of the basket.
-- Update check: once a day Hoardless asks GitHub for the latest release and shows a banner with a download link (Settings › Updates).
+- Optional update check (off by default, Settings › Updates): once a day Hoardless asks GitHub for the latest release and shows a banner with a download link. Check Now works any time.
 - Homebrew: `brew tap donaschmi/hoardless https://github.com/Donaschmi/Hoardless && brew install --cask hoardless`.
 
 - French translation. The app follows the macOS language; `scripts/check-localization.py` lists untranslated text and runs on every pull request.

@@ -56,7 +56,7 @@ Hoardless is built to be hard to misuse:
 - **Nothing is selected unless it's safe.** Only caches, logs and build data are pre-selected in Junk Cleaner. Everything else is opt-in.
 - **Apps are checked first.** Apple apps can't be uninstalled, running apps must be quit, and Docker or the Simulator must be closed before their data is touched.
 - **At least one copy is always kept** in Duplicates and Similar Photos.
-- **No network, no tracking, no account.** Hoardless never sends anything anywhere.
+- **No network, no tracking, no account.** Hoardless never sends anything anywhere. The only network call is the optional update check (off by default), which reads GitHub's public list of releases.
 
 ## Install
 
@@ -73,7 +73,7 @@ Hoardless isn't on the App Store. You can either:
   The cask installs the latest release and removes the download quarantine, so there's no warning to click through. Update with `brew upgrade --cask --greedy hoardless`.
 - **Build it yourself** (below). It takes about a minute.
 
-Hoardless checks GitHub for a new release once a day (Settings › Updates; only the public releases API is called) and shows a banner with a download link. It can't update itself because it isn't signed by Apple.
+If you turn on Settings › Updates, Hoardless checks GitHub for a new release once a day (only the public releases API is called) and shows a banner with a download link. It can't update itself because it isn't signed by Apple.
 
 Then give Hoardless **Full Disk Access** in System Settings › Privacy & Security for complete results. Without it, some protected folders (Mail, Messages, iPhone backups) show a lock and count as empty.
 

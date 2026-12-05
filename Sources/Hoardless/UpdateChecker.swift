@@ -30,9 +30,9 @@ final class UpdateChecker: ObservableObject {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     }
 
-    /// Checks at most once a day, when automatic checks are on.
+    /// Checks at most once a day, when automatic checks are on (off by default: Hoardless stays offline unless asked).
     func checkIfDue() {
-        defaults.register(defaults: [Self.autoCheckKey: true])
+        defaults.register(defaults: [Self.autoCheckKey: false])
         guard defaults.bool(forKey: Self.autoCheckKey) else { return }
         let last = defaults.object(forKey: Self.lastCheckKey) as? Date ?? .distantPast
         guard Date().timeIntervalSince(last) > 24 * 3600 else { return }
@@ -130,7 +130,7 @@ struct UpdateBanner: View {
 /// Settings section for update checks.
 struct UpdateSettings: View {
     @ObservedObject var updates = UpdateChecker.shared
-    @AppStorage(UpdateChecker.autoCheckKey) private var autoCheck = true
+    @AppStorage(UpdateChecker.autoCheckKey) private var autoCheck = false
 
     var body: some View {
         Section("Updates") {

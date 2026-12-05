@@ -16,8 +16,8 @@ Thanks for helping make Hoardless better!
    ./scripts/build-app.sh && open build/Hoardless.app
    ```
 3. Or open `Package.swift` in Xcode and press Run.
-4. Run the unit tests with `swift test` (needs Xcode).
-5. Hoardless is in English and French. The English text is the key. When you add or change UI text, add the French line to `Resources/fr.lproj/Localizable.strings` (interpolations become `%@` for text and `%lld` for numbers), and run `python3 scripts/check-localization.py` to list anything missing. Another language is a new `xx.lproj` folder plus an entry in `CFBundleLocalizations` in `Resources/Info.plist`. Add a test when you change scanning or deletion code.
+4. Run the unit tests with `swift test` (needs Xcode). Add a test when you change scanning or deletion code.
+5. Hoardless is in English and French. The English text is the key. When you add or change UI text, add the French line to `Resources/fr.lproj/Localizable.strings` (interpolations become `%@` for text and `%lld` for numbers), and run `python3 scripts/check-localization.py` to list anything missing. Another language is a new `xx.lproj` folder plus an entry in `CFBundleLocalizations` in `Resources/Info.plist`.
 
 ## Ground rules
 
@@ -27,7 +27,7 @@ These keep Hoardless safe for everyone:
 2. **Respect `Trash.isProtected`.** If you add a new place to clean, make sure it can't reach the home folder, Library root or system folders.
 3. **Opt-in by default.** New junk categories should have `recommended: false` unless the data is regenerated automatically (caches, logs, build products).
 4. **Explain consequences** in the UI, in plain words: what is removed and how to get it back.
-5. **Stay offline.** No network calls, analytics or accounts.
+5. **Stay offline.** No network calls, analytics or accounts. The one exception is the update check, which is off unless the user turns it on and only reads the public GitHub releases API.
 
 ## Code style
 
