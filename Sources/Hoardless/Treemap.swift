@@ -149,7 +149,7 @@ struct TreemapView: View {
                        with: .color(selected ? .white : .white.opacity(0.25)), lineWidth: border)
 
         guard inset.width > 70 && inset.height > 34 else { return }
-        let name = Text(child.isDirectory ? "\(Image(systemName: "folder.fill")) \(child.name)" : child.name)
+        let name = (child.isDirectory ? Text("\(Image(systemName: "folder.fill")) \(child.name)") : Text(verbatim: child.name))
             .font(.caption.weight(.bold))
             .foregroundColor(Theme.navyDeep)
         let size = Text(formatBytes(child.size))

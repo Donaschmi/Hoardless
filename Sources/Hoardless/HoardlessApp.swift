@@ -6,7 +6,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Needed when launched with `swift run` (no .app bundle) so the window comes to the front.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        Task { @MainActor in DiskMonitor.shared.start() }
+        Task { @MainActor in
+            DiskMonitor.shared.start()
+            UpdateChecker.shared.checkIfDue()
+        }
     }
 
     /// Keep running in the menu bar after the window is closed, when the menu bar item is on.

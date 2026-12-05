@@ -111,7 +111,7 @@ enum LaunchItemFinder {
     /// Putting it back from Cleanup History turns it on again at next login.
     static func turnOff(_ item: LaunchItem) -> Trash.Failure? {
         guard item.isEditable else {
-            return Trash.Failure(url: item.plist, message: "Items for all users need an administrator. Use Show in Finder.")
+            return Trash.Failure(url: item.plist, message: String(localized: "Items for all users need an administrator. Use Show in Finder."))
         }
         run("/bin/launchctl", ["bootout", "gui/\(getuid())", item.plist.path])
         let result = Trash.move([item.plist], reason: "Login Items · \(item.title)")
@@ -136,9 +136,9 @@ final class LoginItemsViewModel: ObservableObject {
 
     func turnOff(_ item: LaunchItem) {
         if let failure = LaunchItemFinder.turnOff(item) {
-            message = "Couldn't turn off \(item.title): \(failure.message)"
+            message = String(localized: "Couldn't turn off \(item.title): \(failure.message)")
         } else {
-            message = "Turned off \(item.title). You can turn it back on from Cleanup History."
+            message = String(localized: "Turned off \(item.title). You can turn it back on from Cleanup History.")
             items.removeAll { $0.id == item.id }
         }
     }
@@ -172,7 +172,7 @@ struct LoginItemsView: View {
                         Section {
                             ForEach(rows) { item in row(item) }
                         } header: {
-                            Text("\(scope.rawValue) (\(rows.count))").font(.headline)
+                            (Text(LocalizedStringKey(scope.rawValue)) + Text(verbatim: " (\(rows.count))")).font(.headline)
                                 .foregroundStyle(SidebarSection.startup.color)
                         }
                     }
@@ -216,8 +216,8 @@ struct LoginItemsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(item.title).fontWeight(.medium)
-                    if item.isLoaded { Pill(text: "Running", color: .green) }
-                    if item.isOrphan { Pill(text: "App missing", color: .orange) }
+                    if item.isLoaded { Pill(text: String(localized: "Running"), color: .green) }
+                    if item.isOrphan { Pill(text: String(localized: "App missing"), color: .orange) }
                 }
                 Text(item.label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if let program = item.program {

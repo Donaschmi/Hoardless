@@ -216,9 +216,9 @@ struct JunkItem: Identifiable, Sendable {
         // Finder (MobileSync) device backup.
         if let info = NSDictionary(contentsOf: url.appendingPathComponent("Info.plist")),
            let device = info["Device Name"] as? String {
-            item.label = "Backup of \(device)"
+            item.label = String(localized: "Backup of \(device)")
             if let date = info["Last Backup Date"] as? Date {
-                item.detail = "Last backed up " + date.formatted(date: .abbreviated, time: .omitted)
+                item.detail = String(localized: "Last backed up \(date.formatted(date: .abbreviated, time: .omitted))")
             }
             return item
         }
@@ -323,8 +323,9 @@ final class JunkViewModel: ObservableObject {
                 var found: [String: [JunkItem]] = [:]
                 let lock = NSLock()
                 let categories = JunkCategory.all
+                let exclusions = Exclusions.current()
                 DispatchQueue.concurrentPerform(iterations: categories.count) { index in
-                    let list = categories[index].findItems()
+                    let list = categories[index].findItems().filter { !exclusions.contains($0.url) }
                     lock.lock(); found[categories[index].id] = list; lock.unlock()
                 }
                 return found
@@ -346,7 +347,7 @@ final class JunkViewModel: ObservableObject {
             if let bundleID = category.requiresQuit,
                !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
                 blocked += chosenHere.map {
-                    Trash.Failure(url: $0.url, message: "Quit the app that uses this first, then clean again.")
+                    Trash.Failure(url: $0.url, message: String(localized: "Quit the app that uses this first, then clean again."))
                 }
                 continue
             }
@@ -363,7 +364,7 @@ final class JunkViewModel: ObservableObject {
                 self.items[key]?.removeAll { moved.contains($0.url) }
             }
             self.failures = blocked + result.failed
-            self.lastResult = "Moved \(formatBytes(freed)) to the Trash. Empty the Trash to free the space."
+            self.lastResult = String(localized: "Moved \(formatBytes(freed)) to the Trash. Empty the Trash to free the space.")
             self.chosen.subtract(moved)
             self.isScanning = false
         }
@@ -390,7 +391,7 @@ struct JunkCleanerView: View {
                                 categoryRow(category)
                             }
                         } header: {
-                            Text(group).font(.headline).foregroundStyle(SidebarSection.junk.color)
+                            Text(LocalizedStringKey(group)).font(.headline).foregroundStyle(SidebarSection.junk.color)
                         }
                     }
                     if !model.failures.isEmpty {
@@ -450,8 +451,8 @@ struct JunkCleanerView: View {
                     .overlay(Image(systemName: category.icon).font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.navyDeep))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(category.title).font(.headline)
-                    Text(category.detail).font(.caption).foregroundStyle(.secondary)
+                    Text(LocalizedStringKey(category.title)).font(.headline)
+                    Text(LocalizedStringKey(category.detail)).font(.caption).foregroundStyle(.secondary)
                     if category.needsFullDiskAccess {
                         NeedsFullDiskAccessHint()
                     }

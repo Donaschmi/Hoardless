@@ -19,6 +19,11 @@ jobs:
       - name: Run tests
         run: swift test
 
+      - name: Check translations
+        run: |
+          plutil -lint Resources/*.lproj/Localizable.strings
+          python3 scripts/check-localization.py
+
       - name: Build app
         run: ./scripts/build-app.sh 2>&1 | tee build.log
 

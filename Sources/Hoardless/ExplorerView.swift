@@ -1,11 +1,13 @@
 import SwiftUI
 import AppKit
+import QuickLook
 
 struct ExplorerView: View {
     @ObservedObject var model: ExplorerViewModel
     @State private var selection = Set<URL>()
     @State private var pendingTrash: [FileNode] = []
     @State private var showTrashConfirm = false
+    @State private var preview: URL?
 
     var body: some View {
         Group {
@@ -40,12 +42,18 @@ struct ExplorerView: View {
             Text("You can put items back from the Trash until you empty it.")
         }
         .onChange(of: model.current) { _ in selection = [] }
+        .quickLookPreview($preview)
+        .background {
+            QuickLookShortcut(preview: $preview, selected: model.nodes(for: selection).first?.url)
+        }
     }
 
     private var trashTitle: String {
         let size = pendingTrash.reduce(0) { $0 + $1.size }
-        let what = pendingTrash.count == 1 ? "“\(pendingTrash[0].name)”" : "\(pendingTrash.count) items"
-        return "Move \(what) (\(formatBytes(size))) to the Trash?"
+        if pendingTrash.count == 1 {
+            return String(localized: "Move “\(pendingTrash[0].name)” (\(formatBytes(size))) to the Trash?")
+        }
+        return String(localized: "Move \(pendingTrash.count) items (\(formatBytes(size))) to the Trash?")
     }
 
     private func askTrash(_ nodes: [FileNode]) {
@@ -72,10 +80,32 @@ struct ExplorerView: View {
 
     private var scanningView: some View {
         VStack(spacing: 12) {
-            ProgressView().controlSize(.large).tint(SidebarSection.explorer.color)
-            Text("Scanning… \(model.filesScanned.formatted()) items").font(.title3.weight(.semibold))
-            Text(model.currentPath).font(.caption).foregroundStyle(.secondary)
-                .lineLimit(1).truncationMode(.middle).frame(maxWidth: 500)
+            HStack(spacing: 12) {
+                ProgressView().controlSize(.small).tint(SidebarSection.explorer.color)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Scanning… \(model.filesScanned.formatted()) items").font(.headline)
+                    Text(model.currentPath).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+                Spacer()
+                if !model.liveItems.isEmpty {
+                    Pill(text: String(localized: "\(formatBytes(model.liveNode.size)) so far"), color: SidebarSection.explorer.color)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            if model.liveItems.isEmpty {
+                ProgressView().controlSize(.large).tint(SidebarSection.explorer.color)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                // Folders appear as soon as they are fully scanned.
+                TreemapView(node: model.liveNode, selection: [], onSelect: { _ in }, onOpen: { _ in })
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .allowsHitTesting(false)
+                Text("Folders appear here as soon as they're done. You can browse once the scan finishes.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .padding(.bottom, 10)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -116,6 +146,16 @@ struct ExplorerView: View {
                 }
             }
             Spacer()
+            if let reused = model.reusedFrom {
+                Button {
+                    model.rescan()
+                } label: {
+                    Label("Scanned \(reused.formatted(.relative(presentation: .named)))", systemImage: "clock.arrow.circlepath")
+                }
+                .buttonStyle(.link)
+                .font(.caption)
+                .help("These results come from an earlier scan. Click to scan again.")
+            }
             Pill(text: formatBytes(current.size), color: SidebarSection.explorer.color)
         }
         .padding(.horizontal, 12)
@@ -134,8 +174,13 @@ struct ExplorerView: View {
         .contextMenu(forSelectionType: URL.self) { ids in
             let nodes = model.nodes(for: ids)
             Button("Open") { if let n = nodes.first { model.open(n) } }.disabled(nodes.count != 1)
+            Button("Quick Look") { preview = nodes.first?.url }.disabled(nodes.isEmpty)
             Button("Show in Finder") { model.reveal(nodes) }
+            if !nodes.isEmpty && nodes.allSatisfy({ ICloudFiles.canRemoveDownload($0.url) }) {
+                Button("Remove Download (Keep in iCloud)") { model.removeDownloads(nodes) }
+            }
             Divider()
+            Button("Add to Basket") { model.addToBasket(nodes) }.disabled(nodes.isEmpty)
             Button("Move to Trash…") { askTrash(nodes) }
         } primaryAction: { ids in
             if let node = model.nodes(for: ids).first { model.open(node) }
@@ -159,6 +204,7 @@ struct ExplorerView: View {
             }
             Spacer()
             Button("Show in Finder") { model.reveal(selected) }.disabled(selected.isEmpty)
+            AddToBasketButton(count: selected.count) { model.addToBasket(selected) }
             Button("Move to Trash…", role: .destructive) { askTrash(selected) }
                 .buttonStyle(.trash)
                 .disabled(selected.isEmpty)

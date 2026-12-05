@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import QuickLook
 import ImageIO
 
 /// A photo with its perceptual fingerprint.
@@ -62,12 +63,23 @@ enum SimilarPhotoFinder {
 
     static func find(in root: URL, maxDistance: Int, cancel: CancelFlag, cache: PhotoHashCache = PhotoHashCache(),
                      progress: @escaping @Sendable (String) -> Void) -> [PhotoGroup] {
-        progress("Looking for photos…")
-        let files = FileCollector.collect(in: root, minSize: 20_000, cancel: cancel) { n in
-            progress("Looking for photos… \(n.formatted()) items")
-        }.filter { extensions.contains($0.url.pathExtension.lowercased()) }
+        progress(String(localized: "Looking for photos…"))
+        let all = FileCollector.collect(in: root, minSize: minPhotoSize, cancel: cancel) { n in
+            progress(String(localized: "Looking for photos… \(n.formatted()) items"))
+        }
+        return find(among: all, maxDistance: maxDistance, cancel: cancel, cache: cache, progress: progress)
+    }
 
-        progress("Comparing \(files.count.formatted()) photos…")
+    /// Smallest file considered a photo; smaller images are icons and thumbnails.
+    static let minPhotoSize: Int64 = 20_000
+
+    /// Groups look-alike photos among the given files (other kinds of files are ignored).
+    static func find(among all: [FoundFile], maxDistance: Int, cancel: CancelFlag,
+                     cache: PhotoHashCache = PhotoHashCache(),
+                     progress: @escaping @Sendable (String) -> Void) -> [PhotoGroup] {
+        let files = FileCollector.droppingHardLinks(all).filter { extensions.contains($0.url.pathExtension.lowercased()) }
+
+        progress(String(localized: "Comparing \(files.count.formatted()) photos…"))
         var photos = [PhotoInfo?](repeating: nil, count: files.count)
         let lock = NSLock()
         let done = ProgressCounter()
@@ -87,7 +99,7 @@ enum SimilarPhotoFinder {
                                  pixels: result.pixels, hash: result.hash)
             lock.lock(); photos[i] = info; lock.unlock()
             let n = done.increment()
-            if n % 500 == 0 { progress("Comparing photos… \(n.formatted()) of \(total.formatted())") }
+            if n % 500 == 0 { progress(String(localized: "Comparing photos… \(n.formatted()) of \(total.formatted())")) }
         }
         cache.save(seen: Set(files.map(\.url.path)))
         let list = photos.compactMap { $0 }.filter { $0.hash != 0 && $0.hash != UInt64.max }
@@ -146,20 +158,63 @@ final class SimilarPhotosViewModel: ObservableObject {
     @Published var hasScanned = false
     @Published var status = ""
     @Published var message: String?
+    /// When the file list came from an earlier scan instead of a fresh one.
+    @Published var reusedFrom: Date?
 
     private var flag: CancelFlag?
+
+    init() {
+        _ = NotificationCenter.default.addObserver(forName: .hoardlessDidTrash, object: nil, queue: .main) { [weak self] note in
+            let urls = Set(note.userInfo?[Trash.movedURLsKey] as? [URL] ?? [])
+            Task { @MainActor in self?.forget(urls) }
+        }
+    }
+
+    private func forget(_ moved: Set<URL>) {
+        guard !moved.isEmpty else { return }
+        groups = groups.compactMap { group in
+            var g = group
+            g.photos.removeAll { moved.contains($0.url) }
+            return g.photos.count > 1 ? g : nil
+        }
+        selection.subtract(moved)
+    }
+
+    /// Adds the selected photos to the basket, always leaving at least one photo of each group out of it.
+    func addSelectionToBasket() {
+        let basket = CleanupBasket.shared
+        var picked: [(url: URL, size: Int64)] = []
+        var keptBack = 0
+        for group in groups {
+            let inBasket = group.photos.filter { basket.contains($0.url) }.count
+            var room = max(group.photos.count - 1 - inBasket, 0)
+            for photo in group.photos where selection.contains(photo.url) && !basket.contains(photo.url) {
+                if room > 0 {
+                    picked.append((photo.url, photo.size))
+                    room -= 1
+                } else {
+                    keptBack += 1
+                }
+            }
+        }
+        basket.add(picked, source: "Similar Photos")
+        message = String(localized: "Added \(picked.count) photo(s) to the basket.")
+            + (keptBack > 0 ? " " + String(localized: "Kept \(keptBack) out so one photo of every group stays.") : "")
+    }
 
     var selectedSize: Int64 {
         groups.flatMap(\.photos).filter { selection.contains($0.url) }.reduce(0) { $0 + $1.size }
     }
 
-    func scan() {
+    /// Searches `folder`. Unless `fresh` is set, a recent scan from any screen is reused.
+    func scan(fresh: Bool = false) {
         flag?.cancel()
         let flag = CancelFlag()
         self.flag = flag
         isScanning = true
         message = nil
         selection = []
+        status = String(localized: "Looking for photos…")
         let folder = self.folder
         let distance = maxDistance
         let box = WeakBox(self)
@@ -167,11 +222,17 @@ final class SimilarPhotosViewModel: ObservableObject {
             Task { @MainActor in box.value?.status = text }
         }
         Task {
+            guard let listed = await IndexedFiles.files(in: folder, minSize: SimilarPhotoFinder.minPhotoSize, fresh: fresh,
+                                                        cancel: flag,
+                                                        progress: { n in report(String(localized: "Looking for photos… \(n.formatted()) items")) }),
+                  !flag.isCancelled else { return }
+            let all = listed.files
             let found = await Task.detached(priority: .userInitiated) {
-                SimilarPhotoFinder.find(in: folder, maxDistance: distance, cancel: flag, progress: report)
+                SimilarPhotoFinder.find(among: all, maxDistance: distance, cancel: flag, progress: report)
             }.value
             guard !flag.isCancelled else { return }
             self.groups = found
+            self.reusedFrom = listed.reusedFrom
             self.isScanning = false
             self.hasScanned = true
         }
@@ -183,8 +244,27 @@ final class SimilarPhotosViewModel: ObservableObject {
     }
 
     /// Selects every photo except the best one of each group.
-    func selectAllButBest() {
-        selection = Set(groups.flatMap { $0.photos.dropFirst().map(\.url) })
+    private var allButBest: Set<URL> { Set(groups.flatMap { $0.photos.dropFirst().map(\.url) }) }
+
+    /// True when exactly "all but best" is selected, so the button offers to clear it.
+    var isAllButBestSelected: Bool { !selection.isEmpty && selection == allButBest }
+
+    /// Selects every photo except the best one of each group, or clears the selection when that's already selected.
+    func toggleAllButBest() {
+        selection = isAllButBestSelected ? [] : allButBest
+    }
+
+    func isAllButBestSelected(in group: PhotoGroup) -> Bool {
+        let rest = Set(group.photos.dropFirst().map(\.url))
+        return !rest.isEmpty && rest.isSubset(of: selection) && !selection.contains(group.photos[0].url)
+    }
+
+    /// Same as `toggleAllButBest`, for one group only.
+    func toggleAllButBest(in group: PhotoGroup) {
+        let all = Set(group.photos.map(\.url))
+        let wasSelected = isAllButBestSelected(in: group)
+        selection.subtract(all)
+        if !wasSelected { selection.formUnion(group.photos.dropFirst().map(\.url)) }
     }
 
     func toggle(_ url: URL) {
@@ -207,8 +287,8 @@ final class SimilarPhotosViewModel: ObservableObject {
             return g.photos.count > 1 ? g : nil
         }
         selection.subtract(moved)
-        message = "Moved \(result.moved.count) photo\(result.moved.count == 1 ? "" : "s") to the Trash."
-            + (result.failed.isEmpty ? "" : " \(result.failed.count) could not be moved.")
+        message = String(localized: "Moved \(result.moved.count) photo(s) to the Trash.")
+            + (result.failed.isEmpty ? "" : " " + String(localized: "\(result.failed.count) could not be moved."))
     }
 }
 
@@ -249,15 +329,16 @@ struct Thumbnail: View {
 struct SimilarPhotosView: View {
     @ObservedObject var model: SimilarPhotosViewModel
     @State private var confirm = false
+    @State private var preview: URL?
 
     var body: some View {
         VStack(spacing: 0) {
-            FolderScanHeader(folder: model.folder, isScanning: model.isScanning,
+            FolderScanHeader(folder: model.folder, isScanning: model.isScanning, reusedFrom: model.reusedFrom,
                              onChange: { model.folder = $0; model.scan() },
-                             onScan: { model.scan() }, onStop: { model.stop() })
+                             onScan: { model.scan(fresh: true) }, onStop: { model.stop() })
             HStack {
                 Picker("Match", selection: $model.maxDistance) {
-                    ForEach(SimilarPhotosViewModel.strictness, id: \.distance) { Text($0.label).tag($0.distance) }
+                    ForEach(SimilarPhotosViewModel.strictness, id: \.distance) { Text(LocalizedStringKey($0.label)).tag($0.distance) }
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 380)
@@ -271,7 +352,8 @@ struct SimilarPhotosView: View {
             bottomBar
         }
         .navigationTitle("Similar Photos")
-        .confirmationDialog("Move \(model.selection.count) photo\(model.selection.count == 1 ? "" : "s") (\(formatBytes(model.selectedSize))) to the Trash?",
+        .quickLookPreview($preview)
+        .confirmationDialog("Move \(model.selection.count) photo(s) (\(formatBytes(model.selectedSize))) to the Trash?",
                             isPresented: $confirm) {
             Button("Move to Trash", role: .destructive) { model.trashSelected() }
             Button("Cancel", role: .cancel) {}
@@ -303,7 +385,13 @@ struct SimilarPhotosView: View {
                             HStack {
                                 Text("\(group.photos.count) similar photos").font(.headline)
                                 Spacer()
-                                Pill(text: "\(formatBytes(group.reclaimable)) reclaimable", color: SidebarSection.photos.color)
+                                Button(model.isAllButBestSelected(in: group) ? LocalizedStringKey("Deselect") : LocalizedStringKey("Keep Best Only")) {
+                                    model.toggleAllButBest(in: group)
+                                }
+                                .buttonStyle(.link)
+                                .font(.caption)
+                                .help("Select every photo of this group except the best one, or clear them again.")
+                                Pill(text: String(localized: "\(formatBytes(group.reclaimable)) reclaimable"), color: SidebarSection.photos.color)
                             }
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 12) {
@@ -349,6 +437,7 @@ struct SimilarPhotosView: View {
                 .onTapGesture { model.toggle(photo.url) }
                 .contextMenu {
                     Button("Open") { NSWorkspace.shared.open(photo.url) }
+                    Button("Quick Look") { preview = photo.url }
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([photo.url]) }
                 }
             Text(photo.name).font(.caption).lineLimit(1).truncationMode(.middle)
@@ -368,8 +457,9 @@ struct SimilarPhotosView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Select All but Best") { model.selectAllButBest() }
+            Button(model.isAllButBestSelected ? LocalizedStringKey("Deselect All") : LocalizedStringKey("Select All but Best")) { model.toggleAllButBest() }
                 .disabled(model.groups.isEmpty || model.isScanning)
+            AddToBasketButton(count: model.selection.count) { model.addSelectionToBasket() }
             Button("Move to Trash…", role: .destructive) { confirm = true }
                 .buttonStyle(.trash)
                 .disabled(model.selection.isEmpty || model.isScanning)

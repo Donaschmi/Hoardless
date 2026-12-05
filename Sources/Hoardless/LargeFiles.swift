@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import QuickLook
 
 @MainActor
 final class LargeFilesViewModel: ObservableObject {
@@ -15,8 +16,21 @@ final class LargeFilesViewModel: ObservableObject {
     @Published var hasScanned = false
     @Published var itemsSeen = 0
     @Published var failures: [Trash.Failure] = []
+    /// When the results came from an earlier scan instead of a fresh one.
+    @Published var reusedFrom: Date?
 
     private var flag: CancelFlag?
+
+    init() {
+        _ = NotificationCenter.default.addObserver(forName: .hoardlessDidTrash, object: nil, queue: .main) { [weak self] note in
+            let urls = Set(note.userInfo?[Trash.movedURLsKey] as? [URL] ?? [])
+            Task { @MainActor in self?.files.removeAll { urls.contains($0.url) } }
+        }
+    }
+
+    func addToBasket(_ ids: Set<URL>) {
+        CleanupBasket.shared.add(files.filter { ids.contains($0.url) }.map { ($0.url, $0.size) }, source: "Large & Old Files")
+    }
 
     var visible: [FoundFile] {
         let cutoff = unusedMonths == 0 ? nil : Calendar.current.date(byAdding: .month, value: -unusedMonths, to: Date())
@@ -25,7 +39,8 @@ final class LargeFilesViewModel: ObservableObject {
         }
     }
 
-    func scan() {
+    /// Searches `folder`. Unless `fresh` is set, a recent scan from any screen is reused.
+    func scan(fresh: Bool = false) {
         flag?.cancel()
         let flag = CancelFlag()
         self.flag = flag
@@ -39,11 +54,11 @@ final class LargeFilesViewModel: ObservableObject {
             Task { @MainActor in box.value?.itemsSeen = n }
         }
         Task {
-            let found = await Task.detached(priority: .userInitiated) {
-                FileCollector.collect(in: folder, minSize: smallest, cancel: flag, progress: report)
-            }.value
-            guard !flag.isCancelled else { return }
-            self.files = FileCollector.droppingHardLinks(found).sorted { $0.size > $1.size }
+            guard let result = await IndexedFiles.files(in: folder, minSize: smallest, fresh: fresh,
+                                                        cancel: flag, progress: report),
+                  !flag.isCancelled else { return }
+            self.files = FileCollector.droppingHardLinks(result.files).sorted { $0.size > $1.size }
+            self.reusedFrom = result.reusedFrom
             self.isScanning = false
             self.hasScanned = true
         }
@@ -52,6 +67,14 @@ final class LargeFilesViewModel: ObservableObject {
     func stop() {
         flag?.cancel()
         isScanning = false
+    }
+
+    /// Removes the local copies of iCloud Drive files; they stay in iCloud and leave this list.
+    func removeDownloads(_ ids: Set<URL>) {
+        let result = ICloudFiles.removeDownloads(Array(ids))
+        let removed = Set(result.removed)
+        files.removeAll { removed.contains($0.url) }
+        failures = result.failed
     }
 
     func trash(_ ids: Set<URL>) {
@@ -68,12 +91,13 @@ struct LargeFilesView: View {
     @State private var selection = Set<URL>()
     @State private var sortOrder = [KeyPathComparator(\FoundFile.size, order: .reverse)]
     @State private var confirm = false
+    @State private var preview: URL?
 
     var body: some View {
         VStack(spacing: 0) {
-            FolderScanHeader(folder: model.folder, isScanning: model.isScanning,
+            FolderScanHeader(folder: model.folder, isScanning: model.isScanning, reusedFrom: model.reusedFrom,
                              onChange: { model.folder = $0; model.scan() },
-                             onScan: { model.scan() }, onStop: { model.stop() })
+                             onScan: { model.scan(fresh: true) }, onStop: { model.stop() })
             filters
             Divider()
             if model.isScanning {
@@ -91,6 +115,8 @@ struct LargeFilesView: View {
             bottomBar
         }
         .navigationTitle("Large & Old Files")
+        .quickLookPreview($preview)
+        .background { QuickLookShortcut(preview: $preview, selected: selection.first) }
         .confirmationDialog(confirmTitle, isPresented: $confirm) {
             Button("Move to Trash", role: .destructive) {
                 model.trash(selection)
@@ -109,7 +135,7 @@ struct LargeFilesView: View {
     }
 
     private var confirmTitle: String {
-        "Move \(selection.count) file\(selection.count == 1 ? "" : "s") (\(formatBytes(selectedSize))) to the Trash?"
+        String(localized: "Move \(selection.count) file(s) (\(formatBytes(selectedSize))) to the Trash?")
     }
 
     private var filters: some View {
@@ -132,11 +158,11 @@ struct LargeFilesView: View {
 
     private func ageLabel(_ months: Int) -> String {
         switch months {
-        case 0: return "Any time"
-        case 1: return "1 month"
-        case 12: return "1 year"
-        case let m where m % 12 == 0: return "\(m / 12) years"
-        default: return "\(months) months"
+        case 0: return String(localized: "Any time")
+        case 1: return String(localized: "1 month")
+        case 12: return String(localized: "1 year")
+        case let m where m % 12 == 0: return String(localized: "\(m / 12) years")
+        default: return String(localized: "\(months) months")
         }
     }
 
@@ -172,7 +198,7 @@ struct LargeFilesView: View {
             }
             .width(min: 70, ideal: 80, max: 100)
             TableColumn("Last used", value: \.lastUsed) { file in
-                Text(file.lastUsed == .distantPast ? "Unknown"
+                Text(file.lastUsed == .distantPast ? String(localized: "Unknown")
                      : file.lastUsed.formatted(date: .abbreviated, time: .omitted))
             }
             .width(min: 90, ideal: 110, max: 140)
@@ -182,8 +208,13 @@ struct LargeFilesView: View {
         }
         .contextMenu(forSelectionType: URL.self) { ids in
             Button("Open") { ids.forEach { NSWorkspace.shared.open($0) } }
+            Button("Quick Look") { preview = ids.first }.disabled(ids.isEmpty)
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(Array(ids)) }
+            if !ids.isEmpty && ids.allSatisfy({ ICloudFiles.canRemoveDownload($0) }) {
+                Button("Remove Download (Keep in iCloud)") { model.removeDownloads(ids) }
+            }
             Divider()
+            Button("Add to Basket") { model.addToBasket(ids) }.disabled(ids.isEmpty)
             Button("Move to Trash…") { selection = ids; confirm = true }
         } primaryAction: { ids in
             NSWorkspace.shared.activateFileViewerSelecting(Array(ids))
@@ -206,6 +237,7 @@ struct LargeFilesView: View {
             Spacer()
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(Array(selection)) }
                 .disabled(selection.isEmpty)
+            AddToBasketButton(count: selection.count) { model.addToBasket(selection) }
             Button("Move to Trash…", role: .destructive) { confirm = true }
                 .buttonStyle(.trash)
                 .disabled(selection.isEmpty)

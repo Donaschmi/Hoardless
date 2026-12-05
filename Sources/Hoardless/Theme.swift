@@ -43,6 +43,7 @@ enum Theme {
 extension SidebarSection {
     var colors: [Color] {
         switch self {
+        case .overview: return [Color(hex: 0x6FB7FF), Color(hex: 0x3A7BF2)]
         case .explorer: return [Color(hex: 0x7FF2E0), Color(hex: 0x1CB7A3)]
         case .large: return [Color(hex: 0xFFB36B), Color(hex: 0xF2602E)]
         case .duplicates: return [Color(hex: 0xB59CFF), Color(hex: 0x6E4DE8)]
@@ -50,6 +51,7 @@ extension SidebarSection {
         case .junk: return [Color(hex: 0xFF8FC7), Color(hex: 0xE0408A)]
         case .uninstaller: return [Color(hex: 0x8FB8FF), Color(hex: 0x3A62E8)]
         case .startup: return [Color(hex: 0x7FE0F2), Color(hex: 0x1C8FB7)]
+        case .basket: return [Color(hex: 0xFFB36B), Color(hex: 0xE5383B)]
         case .history: return [Color(hex: 0x9BE88A), Color(hex: 0x2FA84F)]
         }
     }
@@ -62,6 +64,7 @@ extension SidebarSection {
 
     var subtitle: String {
         switch self {
+        case .overview: return "What fills your disk, including System Data and purgeable space."
         case .explorer: return "See what fills your disk, folder by folder."
         case .large: return "Big files you haven't touched in a while."
         case .duplicates: return "Identical copies of the same file."
@@ -69,6 +72,7 @@ extension SidebarSection {
         case .junk: return "Caches, logs and build leftovers that apps recreate."
         case .uninstaller: return "Remove apps together with their leftovers."
         case .startup: return "Background programs that start with your Mac."
+        case .basket: return "Items you collected from every screen, to review and trash together."
         case .history: return "Everything Hoardless removed, with one-click restore."
         }
     }
@@ -101,8 +105,8 @@ struct ScreenHeader<Trailing: View>: View {
         HStack(spacing: 14) {
             SectionIcon(section: section, size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(section.rawValue).font(.title2.weight(.bold))
-                Text(section.subtitle).font(.callout).foregroundStyle(.secondary)
+                Text(LocalizedStringKey(section.rawValue)).font(.title2.weight(.bold))
+                Text(LocalizedStringKey(section.subtitle)).font(.callout).foregroundStyle(.secondary)
             }
             Spacer()
             trailing()
@@ -125,8 +129,8 @@ extension ScreenHeader where Trailing == EmptyView {
 /// Friendly empty state with a big glowing icon.
 struct EmptyState<Actions: View>: View {
     let section: SidebarSection
-    let title: String
-    let message: String
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
     @ViewBuilder var actions: () -> Actions
 
     var body: some View {
