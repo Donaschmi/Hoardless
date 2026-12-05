@@ -12,6 +12,11 @@ All notable changes to Hoardless. The format follows [Keep a Changelog](https://
 - Full Disk Access check: a banner explains what's hidden without it and opens the right Settings pane; the Junk Cleaner and Settings show it too.
 - Unit tests (`swift test`) for the protected-folder check, the scanner, duplicates and the treemap layout, run on every pull request.
 
+### Changed
+
+- Similar Photos compares photos with a BK-tree instead of every pair, and remembers photo fingerprints between scans (in ~/Library/Caches), so large libraries are much faster and a second scan is nearly instant.
+- The Disk Explorer map is drawn in a single Canvas: smooth with thousands of tiles (up to 2,000 now), with a hover highlight and a label showing the item under the pointer.
+
 ### Fixed
 
 - Hard links and APFS clones are counted once in the Disk Explorer, so folder sizes are no longer inflated. They show a link icon.

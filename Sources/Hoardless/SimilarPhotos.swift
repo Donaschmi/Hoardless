@@ -60,7 +60,7 @@ enum SimilarPhotoFinder {
         return (hash, width * height)
     }
 
-    static func find(in root: URL, maxDistance: Int, cancel: CancelFlag,
+    static func find(in root: URL, maxDistance: Int, cancel: CancelFlag, cache: PhotoHashCache = PhotoHashCache(),
                      progress: @escaping @Sendable (String) -> Void) -> [PhotoGroup] {
         progress("Looking for photos…")
         let files = FileCollector.collect(in: root, minSize: 20_000, cancel: cancel) { n in
@@ -70,15 +70,35 @@ enum SimilarPhotoFinder {
         progress("Comparing \(files.count.formatted()) photos…")
         var photos = [PhotoInfo?](repeating: nil, count: files.count)
         let lock = NSLock()
+        let done = ProgressCounter()
+        let total = files.count
         DispatchQueue.concurrentPerform(iterations: files.count) { i in
             if cancel.isCancelled { return }
-            guard let result = dHash(files[i].url) else { return }
-            let info = PhotoInfo(url: files[i].url, size: files[i].size, modified: files[i].modified,
+            let file = files[i]
+            let result: (hash: UInt64, pixels: Int)
+            if let cached = cache.lookup(file) {
+                result = cached
+            } else {
+                guard let computed = dHash(file.url) else { return }
+                cache.store(file, hash: computed.hash, pixels: computed.pixels)
+                result = computed
+            }
+            let info = PhotoInfo(url: file.url, size: file.size, modified: file.modified,
                                  pixels: result.pixels, hash: result.hash)
             lock.lock(); photos[i] = info; lock.unlock()
+            let n = done.increment()
+            if n % 500 == 0 { progress("Comparing photos… \(n.formatted()) of \(total.formatted())") }
         }
+        cache.save(seen: Set(files.map(\.url.path)))
         let list = photos.compactMap { $0 }.filter { $0.hash != 0 && $0.hash != UInt64.max }
         guard !cancel.isCancelled else { return [] }
+        return group(list, maxDistance: maxDistance, cancel: cancel)
+    }
+
+    /// Puts photos whose hashes are at most `maxDistance` bits apart in the same group (transitively).
+    static func group(_ list: [PhotoInfo], maxDistance: Int, cancel: CancelFlag) -> [PhotoGroup] {
+        var tree = HammingTree()
+        for (i, photo) in list.enumerated() { tree.insert(photo.hash, id: i) }
 
         // Union-find over every pair that is close enough.
         var parent = Array(0..<list.count)
@@ -89,7 +109,7 @@ enum SimilarPhotoFinder {
         }
         for i in 0..<list.count {
             if cancel.isCancelled { return [] }
-            for j in (i + 1)..<list.count where (list[i].hash ^ list[j].hash).nonzeroBitCount <= maxDistance {
+            for j in tree.query(list[i].hash, within: maxDistance) where j > i {
                 let a = findRoot(i), b = findRoot(j)
                 if a != b { parent[b] = a }
             }
