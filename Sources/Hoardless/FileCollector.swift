@@ -8,8 +8,8 @@ struct FoundFile: Identifiable, Hashable, Sendable {
     let size: Int64
     let modified: Date
     let opened: Date
-    /// Identifies the file on disk; hard links to the same data share it.
-    let inode: UInt64
+    /// How the file's data is shared with hard links and APFS clones.
+    var storage = StorageInfo()
 
     var id: URL { url }
     var name: String { url.lastPathComponent }
@@ -22,7 +22,7 @@ enum FileCollector {
     private static let keys: [URLResourceKey] = [
         .isRegularFileKey, .isSymbolicLinkKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
         .fileSizeKey, .contentModificationDateKey, .contentAccessDateKey,
-    ]
+    ] + StorageInfo.resourceKeys
 
     /// Lists every regular file under `root` that is at least `minSize` bytes (on disk).
     /// Skips the insides of packages (apps, Photos libraries...) so a part of one is never offered for deletion.
@@ -47,16 +47,20 @@ enum FileCollector {
                 url: url, size: size,
                 modified: v.contentModificationDate ?? .distantPast,
                 opened: v.contentAccessDate ?? .distantPast,
-                inode: inodeNumber(of: url)))
+                storage: StorageInfo.read(url, values: v)))
         }
         progress(seen)
         return found
     }
 
-    static func inodeNumber(of url: URL) -> UInt64 {
-        var info = stat()
-        guard lstat(url.path, &info) == 0 else { return 0 }
-        return UInt64(info.st_ino)
+    /// Keeps one path per hard-linked file: the other paths point at the same data, so listing them
+    /// again would count the same space twice.
+    static func droppingHardLinks(_ files: [FoundFile]) -> [FoundFile] {
+        var seen = Set<StorageKey>()
+        return files.filter { file in
+            guard file.storage.linkCount > 1, file.storage.inode != 0 else { return true }
+            return seen.insert(.inode(device: file.storage.device, inode: file.storage.inode)).inserted
+        }
     }
 }
 

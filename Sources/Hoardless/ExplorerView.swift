@@ -183,6 +183,10 @@ struct FileRow: View {
                 Image(systemName: "lock.fill").foregroundStyle(.secondary)
                     .help("No permission to read this folder")
             }
+            if node.sharesStorage {
+                Image(systemName: "link").foregroundStyle(.secondary)
+                    .help("Hard link or clone: another file uses the same data, so it is counted only once and deleting this alone may free less space.")
+            }
             Spacer()
             SizeBar(fraction: parentSize > 0 ? Double(node.size) / Double(parentSize) : 0,
                     colors: [pair.0, pair.1])

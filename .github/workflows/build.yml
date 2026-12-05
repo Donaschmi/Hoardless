@@ -16,6 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Run tests
+        run: swift test
+
       - name: Build app
         run: ./scripts/build-app.sh 2>&1 | tee build.log
 

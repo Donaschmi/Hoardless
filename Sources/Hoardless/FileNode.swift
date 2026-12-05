@@ -11,6 +11,9 @@ final class FileNode: Identifiable, Hashable, @unchecked Sendable {
     weak var parent: FileNode?
     /// True when the folder could not be read (usually missing permissions).
     var isUnreadable = false
+    /// True for a hard link or APFS clone: its data is also used by another file, so deleting
+    /// this one alone may free less space. Shared data is counted in only one of the paths.
+    var sharesStorage = false
 
     var id: URL { url }
 

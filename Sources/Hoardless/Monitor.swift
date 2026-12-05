@@ -225,9 +225,22 @@ struct SettingsView: View {
     @AppStorage(Prefs.weeklyReminder) private var weeklyReminder = true
     @ObservedObject private var monitor = DiskMonitor.shared
     @State private var loginError: String?
+    @ObservedObject private var access = FullDiskAccess.shared
 
     var body: some View {
         Form {
+            Section("Privacy") {
+                LabeledContent("Full Disk Access") {
+                    if access.isGranted {
+                        Label("Granted", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    } else {
+                        Button("Open Settings") { FullDiskAccess.openSettings() }
+                    }
+                }
+                if !access.isGranted {
+                    FullDiskAccessSteps().font(.caption)
+                }
+            }
             Section("Menu bar") {
                 Toggle("Show free space in the menu bar", isOn: $showMenuBar)
                 Toggle("Open Hoardless at login", isOn: Binding(

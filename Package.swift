@@ -8,6 +8,11 @@ let package = Package(
         .executableTarget(
             name: "Hoardless",
             path: "Sources/Hoardless"
-        )
+        ),
+        .testTarget(
+            name: "HoardlessTests",
+            dependencies: ["Hoardless"],
+            path: "Tests/HoardlessTests"
+        ),
     ]
 )
