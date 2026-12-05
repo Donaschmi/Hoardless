@@ -19,6 +19,10 @@ All notable changes to Hoardless. The format follows [Keep a Changelog](https://
 - Quick Look: press Space (or use the context menu) to preview the selected file in Disk Explorer and Large & Old Files; Quick Look in the Duplicates and Similar Photos context menus.
 - Settings › Never scan: folders that are never scanned or suggested for removal.
 
+- Cleanup Basket: collect items with Add to Basket in Disk Explorer, Large & Old Files, Duplicates and Similar Photos, then review them and move them to the Trash together. Duplicates and Similar Photos always leave one copy out of the basket.
+- Update check: once a day Hoardless asks GitHub for the latest release and shows a banner with a download link (Settings › Updates).
+- Homebrew: `brew tap donaschmi/hoardless https://github.com/Donaschmi/Hoardless && brew install --cask hoardless`.
+
 ### Changed
 
 - Faster scanning: folders are read in bulk (`getattrlistbulk`) by a pool of workers that share the work evenly, so one huge folder no longer runs on a single core.
