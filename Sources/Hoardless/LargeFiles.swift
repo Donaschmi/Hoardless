@@ -15,6 +15,8 @@ final class LargeFilesViewModel: ObservableObject {
     @Published var hasScanned = false
     @Published var itemsSeen = 0
     @Published var failures: [Trash.Failure] = []
+    /// When the results came from an earlier scan instead of a fresh one.
+    @Published var reusedFrom: Date?
 
     private var flag: CancelFlag?
 
@@ -25,7 +27,8 @@ final class LargeFilesViewModel: ObservableObject {
         }
     }
 
-    func scan() {
+    /// Searches `folder`. Unless `fresh` is set, a recent scan from any screen is reused.
+    func scan(fresh: Bool = false) {
         flag?.cancel()
         let flag = CancelFlag()
         self.flag = flag
@@ -39,11 +42,11 @@ final class LargeFilesViewModel: ObservableObject {
             Task { @MainActor in box.value?.itemsSeen = n }
         }
         Task {
-            let found = await Task.detached(priority: .userInitiated) {
-                FileCollector.collect(in: folder, minSize: smallest, cancel: flag, progress: report)
-            }.value
-            guard !flag.isCancelled else { return }
-            self.files = FileCollector.droppingHardLinks(found).sorted { $0.size > $1.size }
+            guard let result = await IndexedFiles.files(in: folder, minSize: smallest, fresh: fresh,
+                                                        cancel: flag, progress: report),
+                  !flag.isCancelled else { return }
+            self.files = FileCollector.droppingHardLinks(result.files).sorted { $0.size > $1.size }
+            self.reusedFrom = result.reusedFrom
             self.isScanning = false
             self.hasScanned = true
         }
@@ -71,9 +74,9 @@ struct LargeFilesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            FolderScanHeader(folder: model.folder, isScanning: model.isScanning,
+            FolderScanHeader(folder: model.folder, isScanning: model.isScanning, reusedFrom: model.reusedFrom,
                              onChange: { model.folder = $0; model.scan() },
-                             onScan: { model.scan() }, onStop: { model.stop() })
+                             onScan: { model.scan(fresh: true) }, onStop: { model.stop() })
             filters
             Divider()
             if model.isScanning {

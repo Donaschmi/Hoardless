@@ -25,6 +25,9 @@ enum Trash {
         return false
     }
 
+    /// userInfo key of `.hoardlessDidTrash`: the [URL] that were moved.
+    static let movedURLsKey = "movedURLs"
+
     struct Failure: Identifiable {
         let url: URL
         let message: String
@@ -54,9 +57,11 @@ enum Trash {
         }
         if !moved.isEmpty {
             let entries = records
+            let movedURLs = moved
             Task { @MainActor in
                 HistoryStore.shared.add(entries)
-                NotificationCenter.default.post(name: .hoardlessDidTrash, object: nil)
+                NotificationCenter.default.post(name: .hoardlessDidTrash, object: nil,
+                                                userInfo: [Trash.movedURLsKey: movedURLs])
             }
         }
         return (moved, failed)

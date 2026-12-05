@@ -72,10 +72,32 @@ struct ExplorerView: View {
 
     private var scanningView: some View {
         VStack(spacing: 12) {
-            ProgressView().controlSize(.large).tint(SidebarSection.explorer.color)
-            Text("Scanning… \(model.filesScanned.formatted()) items").font(.title3.weight(.semibold))
-            Text(model.currentPath).font(.caption).foregroundStyle(.secondary)
-                .lineLimit(1).truncationMode(.middle).frame(maxWidth: 500)
+            HStack(spacing: 12) {
+                ProgressView().controlSize(.small).tint(SidebarSection.explorer.color)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Scanning… \(model.filesScanned.formatted()) items").font(.headline)
+                    Text(model.currentPath).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+                Spacer()
+                if !model.liveItems.isEmpty {
+                    Pill(text: "\(formatBytes(model.liveNode.size)) so far", color: SidebarSection.explorer.color)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            if model.liveItems.isEmpty {
+                ProgressView().controlSize(.large).tint(SidebarSection.explorer.color)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                // Folders appear as soon as they are fully scanned.
+                TreemapView(node: model.liveNode, selection: [], onSelect: { _ in }, onOpen: { _ in })
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .allowsHitTesting(false)
+                Text("Folders appear here as soon as they're done. You can browse once the scan finishes.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .padding(.bottom, 10)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -116,6 +138,16 @@ struct ExplorerView: View {
                 }
             }
             Spacer()
+            if let reused = model.reusedFrom {
+                Button {
+                    model.rescan()
+                } label: {
+                    Label("Scanned \(reused.formatted(.relative(presentation: .named)))", systemImage: "clock.arrow.circlepath")
+                }
+                .buttonStyle(.link)
+                .font(.caption)
+                .help("These results come from an earlier scan. Click to scan again.")
+            }
             Pill(text: formatBytes(current.size), color: SidebarSection.explorer.color)
         }
         .padding(.horizontal, 12)

@@ -53,6 +53,25 @@ enum FileCollector {
         return found
     }
 
+    /// Lists regular files of at least `minSize` bytes in a scanned tree, without the insides of packages.
+    /// Uses each file's own size, so both paths of a hard link are listed (see `droppingHardLinks`).
+    static func files(in node: FileNode, minSize: Int64) -> [FoundFile] {
+        var found: [FoundFile] = []
+        var stack: [FileNode] = [node]
+        while let current = stack.popLast() {
+            if !current.isDirectory {
+                if current.allocated >= minSize {
+                    found.append(FoundFile(url: current.url, size: current.allocated, modified: current.modified,
+                                           opened: current.accessed, storage: current.storage))
+                }
+                continue
+            }
+            if current.isPackage && current !== node { continue }
+            stack.append(contentsOf: current.children)
+        }
+        return found
+    }
+
     /// Keeps one path per hard-linked file: the other paths point at the same data, so listing them
     /// again would count the same space twice.
     static func droppingHardLinks(_ files: [FoundFile]) -> [FoundFile] {
@@ -80,6 +99,8 @@ func pickFolder(startingAt start: URL?, prompt: String = "Choose") -> URL? {
 struct FolderScanHeader: View {
     let folder: URL
     let isScanning: Bool
+    /// When the shown results came from an earlier scan.
+    var reusedFrom: Date? = nil
     let onChange: @MainActor (URL) -> Void
     let onScan: @MainActor () -> Void
     let onStop: @MainActor () -> Void
@@ -95,6 +116,11 @@ struct FolderScanHeader: View {
             }
             .disabled(isScanning)
             Spacer()
+            if let reusedFrom, !isScanning {
+                Text("From a scan \(reusedFrom.formatted(.relative(presentation: .named)))")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .help("Hoardless reused a recent scan. Click Scan to look again.")
+            }
             if isScanning {
                 Button("Stop") { onStop() }
             } else {
