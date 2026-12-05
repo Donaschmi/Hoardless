@@ -71,6 +71,21 @@ final class FileNode: Identifiable, Hashable, @unchecked Sendable {
         self.parent = nil
     }
 
+    /// Counts this item (and everything inside it) as taking no space, e.g. after its iCloud download was removed.
+    func markEmpty() {
+        let removed = size
+        var stack: [FileNode] = [self]
+        while let node = stack.popLast() {
+            node.size = 0
+            stack.append(contentsOf: node.children)
+        }
+        var ancestor = parent
+        while let n = ancestor {
+            n.size -= removed
+            ancestor = n.parent
+        }
+    }
+
     /// The node at `url` in this subtree, if it was scanned.
     func descendant(at url: URL) -> FileNode? {
         let mine = url.standardizedFileURL.pathComponents

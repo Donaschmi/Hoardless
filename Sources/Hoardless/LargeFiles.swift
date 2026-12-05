@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import QuickLook
 
 @MainActor
 final class LargeFilesViewModel: ObservableObject {
@@ -57,6 +58,14 @@ final class LargeFilesViewModel: ObservableObject {
         isScanning = false
     }
 
+    /// Removes the local copies of iCloud Drive files; they stay in iCloud and leave this list.
+    func removeDownloads(_ ids: Set<URL>) {
+        let result = ICloudFiles.removeDownloads(Array(ids))
+        let removed = Set(result.removed)
+        files.removeAll { removed.contains($0.url) }
+        failures = result.failed
+    }
+
     func trash(_ ids: Set<URL>) {
         let sizes = Dictionary(files.map { ($0.url, $0.size) }, uniquingKeysWith: { a, _ in a })
         let result = Trash.move(Array(ids), sizes: sizes, reason: "Large & Old Files")
@@ -71,6 +80,7 @@ struct LargeFilesView: View {
     @State private var selection = Set<URL>()
     @State private var sortOrder = [KeyPathComparator(\FoundFile.size, order: .reverse)]
     @State private var confirm = false
+    @State private var preview: URL?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -94,6 +104,8 @@ struct LargeFilesView: View {
             bottomBar
         }
         .navigationTitle("Large & Old Files")
+        .quickLookPreview($preview)
+        .background { QuickLookShortcut(preview: $preview, selected: selection.first) }
         .confirmationDialog(confirmTitle, isPresented: $confirm) {
             Button("Move to Trash", role: .destructive) {
                 model.trash(selection)
@@ -185,7 +197,11 @@ struct LargeFilesView: View {
         }
         .contextMenu(forSelectionType: URL.self) { ids in
             Button("Open") { ids.forEach { NSWorkspace.shared.open($0) } }
+            Button("Quick Look") { preview = ids.first }.disabled(ids.isEmpty)
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(Array(ids)) }
+            if !ids.isEmpty && ids.allSatisfy({ ICloudFiles.canRemoveDownload($0) }) {
+                Button("Remove Download (Keep in iCloud)") { model.removeDownloads(ids) }
+            }
             Divider()
             Button("Move to Trash…") { selection = ids; confirm = true }
         } primaryAction: { ids in

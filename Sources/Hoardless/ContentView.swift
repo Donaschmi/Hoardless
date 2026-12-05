@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum SidebarSection: String, CaseIterable, Identifiable {
+    case overview = "Storage Overview"
     case explorer = "Disk Explorer"
     case large = "Large & Old Files"
     case duplicates = "Duplicates"
@@ -14,6 +15,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
+        case .overview: return "chart.pie.fill"
         case .explorer: return "internaldrive"
         case .large: return "doc.badge.clock"
         case .duplicates: return "doc.on.doc"
@@ -35,6 +37,7 @@ struct ContentView: View {
     @StateObject private var photos = SimilarPhotosViewModel()
     @StateObject private var loginItems = LoginItemsViewModel()
     @StateObject private var uninstaller = UninstallerViewModel()
+    @StateObject private var overview = StorageOverviewModel()
 
     var body: some View {
         NavigationSplitView {
@@ -59,6 +62,7 @@ struct ContentView: View {
                 Divider()
                 Group {
                     switch current {
+                    case .overview: StorageOverviewView(model: overview)
                     case .explorer: ExplorerView(model: explorer)
                     case .large: LargeFilesView(model: large)
                     case .duplicates: DuplicatesView(model: duplicates)

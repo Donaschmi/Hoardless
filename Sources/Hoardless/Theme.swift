@@ -43,6 +43,7 @@ enum Theme {
 extension SidebarSection {
     var colors: [Color] {
         switch self {
+        case .overview: return [Color(hex: 0x6FB7FF), Color(hex: 0x3A7BF2)]
         case .explorer: return [Color(hex: 0x7FF2E0), Color(hex: 0x1CB7A3)]
         case .large: return [Color(hex: 0xFFB36B), Color(hex: 0xF2602E)]
         case .duplicates: return [Color(hex: 0xB59CFF), Color(hex: 0x6E4DE8)]
@@ -62,6 +63,7 @@ extension SidebarSection {
 
     var subtitle: String {
         switch self {
+        case .overview: return "What fills your disk, including System Data and purgeable space."
         case .explorer: return "See what fills your disk, folder by folder."
         case .large: return "Big files you haven't touched in a while."
         case .duplicates: return "Identical copies of the same file."

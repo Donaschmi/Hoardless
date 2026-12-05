@@ -144,6 +144,17 @@ final class ExplorerViewModel: ObservableObject {
         return node
     }
 
+    /// Removes the local copies of iCloud Drive items; they stay in iCloud.
+    func removeDownloads(_ nodes: [FileNode]) {
+        let result = ICloudFiles.removeDownloads(nodes.map(\.url))
+        let removed = Set(result.removed)
+        for node in nodes where removed.contains(node.url) {
+            node.markEmpty()
+        }
+        failures = result.failed
+        revision += 1
+    }
+
     func nodes(for ids: Set<URL>) -> [FileNode] {
         (current?.children ?? []).filter { ids.contains($0.url) }
     }

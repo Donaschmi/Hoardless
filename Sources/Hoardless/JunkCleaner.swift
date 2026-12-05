@@ -323,8 +323,9 @@ final class JunkViewModel: ObservableObject {
                 var found: [String: [JunkItem]] = [:]
                 let lock = NSLock()
                 let categories = JunkCategory.all
+                let exclusions = Exclusions.current()
                 DispatchQueue.concurrentPerform(iterations: categories.count) { index in
-                    let list = categories[index].findItems()
+                    let list = categories[index].findItems().filter { !exclusions.contains($0.url) }
                     lock.lock(); found[categories[index].id] = list; lock.unlock()
                 }
                 return found

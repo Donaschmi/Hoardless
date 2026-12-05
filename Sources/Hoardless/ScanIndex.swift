@@ -88,6 +88,15 @@ enum IndexedFiles {
         if !fresh, let node = ScanIndex.shared.node(for: folder) {
             return Result(files: FileCollector.files(in: node, minSize: minSize), reusedFrom: ScanIndex.shared.date)
         }
+        guard let tree = await Self.tree(for: folder, fresh: true, cancel: cancel, progress: progress) else { return nil }
+        return Result(files: FileCollector.files(in: tree, minSize: minSize), reusedFrom: nil)
+    }
+
+    /// The scanned tree of `folder`, from the shared scan when possible. Returns nil when cancelled.
+    @MainActor
+    static func tree(for folder: URL, fresh: Bool, cancel: CancelFlag,
+                     progress: @escaping @Sendable (Int) -> Void) async -> FileNode? {
+        if !fresh, let node = ScanIndex.shared.node(for: folder) { return node }
         let tree = await Task.detached(priority: .userInitiated) { () -> FileNode? in
             let scanner = DiskScanner(cancel: cancel, onProgress: { count, _ in progress(count) })
             let root = scanner.scan(folder)
@@ -95,6 +104,6 @@ enum IndexedFiles {
         }.value
         guard let tree, !cancel.isCancelled else { return nil }
         ScanIndex.shared.store(tree, graft: true)
-        return Result(files: FileCollector.files(in: tree, minSize: minSize), reusedFrom: nil)
+        return tree
     }
 }

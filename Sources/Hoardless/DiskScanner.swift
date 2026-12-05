@@ -46,6 +46,8 @@ final class DiskScanner: @unchecked Sendable {
     private let flag: CancelFlag
     /// Hard links and clones are counted once, in whichever path is found first.
     private let shared = SharedStorageTracker()
+    /// Folders from Settings › Never Scan.
+    private let exclusions = Exclusions.current()
     private var rootDevice: Int32 = 0
     private var root: FileNode?
 
@@ -134,6 +136,7 @@ final class DiskScanner: @unchecked Sendable {
                 // Stay on the same disk: skip other mounted volumes (e.g. /Volumes/*).
                 if rootDevice != 0 && entry.device != 0 && entry.device != rootDevice { continue }
                 let url = node.url.appendingPathComponent(entry.name, isDirectory: true)
+                if exclusions.contains(path: url.path) { continue }
                 let child = FileNode(url: url, name: entry.name, isDirectory: true, size: 0, allocated: 0)
                 child.modified = entry.modified
                 child.accessed = entry.accessed

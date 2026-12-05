@@ -20,7 +20,7 @@ struct FoundFile: Identifiable, Hashable, Sendable {
 
 enum FileCollector {
     private static let keys: [URLResourceKey] = [
-        .isRegularFileKey, .isSymbolicLinkKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
+        .isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
         .fileSizeKey, .contentModificationDateKey, .contentAccessDateKey,
     ] + StorageInfo.resourceKeys
 
@@ -35,12 +35,17 @@ enum FileCollector {
 
         var found: [FoundFile] = []
         var seen = 0
+        let exclusions = Exclusions.current()
         for case let url as URL in enumerator {
             if cancel.isCancelled { break }
             seen += 1
             if seen % 5000 == 0 { progress(seen) }
-            guard let v = try? url.resourceValues(forKeys: Set(keys)),
-                  v.isRegularFile == true, v.isSymbolicLink != true else { continue }
+            guard let v = try? url.resourceValues(forKeys: Set(keys)) else { continue }
+            if v.isDirectory == true, exclusions.contains(url) {
+                enumerator.skipDescendants()
+                continue
+            }
+            guard v.isRegularFile == true, v.isSymbolicLink != true else { continue }
             let size = Int64(v.totalFileAllocatedSize ?? v.fileAllocatedSize ?? v.fileSize ?? 0)
             guard size >= minSize else { continue }
             found.append(FoundFile(
@@ -131,3 +136,20 @@ struct FolderScanHeader: View {
     }
 }
 
+
+/// Invisible button that toggles Quick Look on the selected item with the Space bar.
+struct QuickLookShortcut: View {
+    @Binding var preview: URL?
+    let selected: URL?
+
+    var body: some View {
+        Button("Quick Look") {
+            preview = preview == nil ? selected : nil
+        }
+        .keyboardShortcut(.space, modifiers: [])
+        .disabled(selected == nil && preview == nil)
+        .opacity(0)
+        .frame(width: 0, height: 0)
+        .accessibilityHidden(true)
+    }
+}

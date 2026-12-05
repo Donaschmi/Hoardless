@@ -1,11 +1,13 @@
 import SwiftUI
 import AppKit
+import QuickLook
 
 struct ExplorerView: View {
     @ObservedObject var model: ExplorerViewModel
     @State private var selection = Set<URL>()
     @State private var pendingTrash: [FileNode] = []
     @State private var showTrashConfirm = false
+    @State private var preview: URL?
 
     var body: some View {
         Group {
@@ -40,6 +42,10 @@ struct ExplorerView: View {
             Text("You can put items back from the Trash until you empty it.")
         }
         .onChange(of: model.current) { _ in selection = [] }
+        .quickLookPreview($preview)
+        .background {
+            QuickLookShortcut(preview: $preview, selected: model.nodes(for: selection).first?.url)
+        }
     }
 
     private var trashTitle: String {
@@ -166,7 +172,11 @@ struct ExplorerView: View {
         .contextMenu(forSelectionType: URL.self) { ids in
             let nodes = model.nodes(for: ids)
             Button("Open") { if let n = nodes.first { model.open(n) } }.disabled(nodes.count != 1)
+            Button("Quick Look") { preview = nodes.first?.url }.disabled(nodes.isEmpty)
             Button("Show in Finder") { model.reveal(nodes) }
+            if !nodes.isEmpty && nodes.allSatisfy({ ICloudFiles.canRemoveDownload($0.url) }) {
+                Button("Remove Download (Keep in iCloud)") { model.removeDownloads(nodes) }
+            }
             Divider()
             Button("Move to Trash…") { askTrash(nodes) }
         } primaryAction: { ids in
