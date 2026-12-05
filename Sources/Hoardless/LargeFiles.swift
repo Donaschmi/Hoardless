@@ -43,7 +43,7 @@ final class LargeFilesViewModel: ObservableObject {
                 FileCollector.collect(in: folder, minSize: smallest, cancel: flag, progress: report)
             }.value
             guard !flag.isCancelled else { return }
-            self.files = found.sorted { $0.size > $1.size }
+            self.files = FileCollector.droppingHardLinks(found).sorted { $0.size > $1.size }
             self.isScanning = false
             self.hasScanned = true
         }

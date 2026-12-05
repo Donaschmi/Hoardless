@@ -91,6 +91,7 @@ You need Xcode or the Command Line Tools (`xcode-select --install`).
 git clone https://github.com/Donaschmi/Hoardless.git
 cd Hoardless
 ./scripts/build-app.sh        # builds build/Hoardless.app
+swift test                    # runs the unit tests (needs Xcode)
 open build/Hoardless.app
 ```
 

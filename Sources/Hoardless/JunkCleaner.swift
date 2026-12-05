@@ -29,6 +29,8 @@ struct JunkCategory: Identifiable, Hashable {
     var excluding: Set<String> = []
     /// Group heading in the list.
     var group: String = "System junk"
+    /// The folders are protected by macOS and look empty without Full Disk Access.
+    var needsFullDiskAccess = false
 
     var urls: [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -71,9 +73,9 @@ struct JunkCategory: Identifiable, Hashable {
                      icon: "shippingbox.and.arrow.backward", folders: [], recommended: false,
                      source: .foldersNamed("node_modules", under: [""], maxDepth: 7), group: "Developer"),
         JunkCategory(id: "ios-backups", title: "iPhone and iPad backups",
-                     detail: "Local backups made by Finder. Delete only backups of devices you no longer have, or that are also in iCloud. Needs Full Disk Access.",
+                     detail: "Local backups made by Finder. Delete only backups of devices you no longer have, or that are also in iCloud.",
                      icon: "externaldrive.badge.timemachine", folders: ["Library/Application Support/MobileSync/Backup"],
-                     recommended: false, group: "Developer"),
+                     recommended: false, group: "Developer", needsFullDiskAccess: true),
         JunkCategory(id: "docker", title: "Docker Desktop disk image",
                      detail: "Docker.raw holds ALL your Docker images, containers and volumes. Removing it gives you a fresh, empty Docker. Docker Desktop must be quit first.",
                      icon: "shippingbox.circle",
@@ -96,11 +98,11 @@ struct JunkCategory: Identifiable, Hashable {
                                                  "Library/Mail Downloads"],
                      recommended: false, group: "Mail & Messages"),
         JunkCategory(id: "messages-attachments", title: "Old Messages attachments",
-                     detail: "Photos, videos and files sent in Messages more than a year ago, over 1 MB. They disappear from those conversations. Needs Full Disk Access.",
+                     detail: "Photos, videos and files sent in Messages more than a year ago, over 1 MB. They disappear from those conversations.",
                      icon: "message", folders: [], recommended: false,
                      source: .files(in: ["Library/Messages/Attachments"], extensions: [], olderThanDays: 365,
                                     minSize: 1_000_000, maxDepth: 6),
-                     group: "Mail & Messages"),
+                     group: "Mail & Messages", needsFullDiskAccess: true),
     ]
 
     static var groups: [String] {
@@ -450,6 +452,9 @@ struct JunkCleanerView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(category.title).font(.headline)
                     Text(category.detail).font(.caption).foregroundStyle(.secondary)
+                    if category.needsFullDiskAccess {
+                        NeedsFullDiskAccessHint()
+                    }
                     if !items.isEmpty {
                         let picked = items.filter { model.chosen.contains($0.url) }.count
                         Text("\(picked) of \(items.count) items selected · click the arrow to choose")

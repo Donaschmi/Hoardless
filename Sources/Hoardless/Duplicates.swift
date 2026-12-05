@@ -8,8 +8,37 @@ struct DuplicateGroup: Identifiable, Sendable {
     let size: Int64
     var files: [FoundFile]
 
+    /// Copies that take their own space. APFS clones of each other share their data, so together they count once.
+    var distinctCopies: Int { Self.distinctCopies(files) }
+
+    static func distinctCopies(_ files: [FoundFile]) -> Int {
+        var clones = Set<Int64>()
+        var count = 0
+        for file in files {
+            if let id = file.storage.contentID {
+                if clones.insert(id).inserted { count += 1 }
+            } else {
+                count += 1
+            }
+        }
+        return count
+    }
+
     /// Space freed by keeping only one copy.
-    var wasted: Int64 { size * Int64(max(files.count - 1, 0)) }
+    var wasted: Int64 { size * Int64(max(distinctCopies - 1, 0)) }
+
+    /// Space freed by trashing the selected files. At least one copy is always kept.
+    func freed(selecting selection: Set<URL>) -> Int64 {
+        let kept = files.filter { !selection.contains($0.url) }
+        let keptCopies = max(Self.distinctCopies(kept), 1)
+        return size * Int64(max(distinctCopies - keptCopies, 0))
+    }
+
+    /// True when this file shares its data with another file of the group (an APFS clone).
+    func isClone(_ file: FoundFile) -> Bool {
+        guard let id = file.storage.contentID else { return false }
+        return files.contains { $0.url != file.url && $0.storage.contentID == id }
+    }
 }
 
 enum DuplicateFinder {
@@ -22,9 +51,8 @@ enum DuplicateFinder {
             progress("Listing files… \(n.formatted()) items")
         }
 
-        // Hard links point at the same data; deleting one frees nothing, so keep one per inode.
-        var seenInodes = Set<UInt64>()
-        let files = all.filter { $0.inode == 0 || seenInodes.insert($0.inode).inserted }
+        // Hard links point at the same data; deleting one frees nothing, so keep one path per inode.
+        let files = FileCollector.droppingHardLinks(all)
 
         let bySize = Dictionary(grouping: files, by: \.size).values.filter { $0.count > 1 }
         let candidates = bySize.reduce(0) { $0 + $1.count }
@@ -44,8 +72,11 @@ enum DuplicateFinder {
                 let byFull = Dictionary(grouping: headGroup) { contentHash($0.url, limit: nil) ?? UUID().uuidString }
                 for (digest, same) in byFull where same.count > 1 {
                     let sorted = same.sorted { $0.modified < $1.modified }
+                    let group = DuplicateGroup(id: digest, size: sorted[0].size, files: sorted)
+                    // Clones of one file already share their space: removing them frees nothing.
+                    guard group.distinctCopies > 1 else { continue }
                     lock.lock()
-                    groups.append(DuplicateGroup(id: digest, size: sorted[0].size, files: sorted))
+                    groups.append(group)
                     lock.unlock()
                 }
             }
@@ -93,7 +124,7 @@ final class DuplicatesViewModel: ObservableObject {
     var totalWasted: Int64 { groups.reduce(0) { $0 + $1.wasted } }
 
     var selectedSize: Int64 {
-        groups.flatMap(\.files).filter { selection.contains($0.url) }.reduce(0) { $0 + $1.size }
+        groups.reduce(0) { $0 + $1.freed(selecting: selection) }
     }
 
     func scan() {
@@ -216,7 +247,7 @@ struct DuplicatesView: View {
                 ForEach(model.groups) { group in
                     Section {
                         ForEach(group.files) { file in
-                            row(file)
+                            row(file, clone: group.isClone(file))
                         }
                     } header: {
                         HStack {
@@ -230,7 +261,7 @@ struct DuplicatesView: View {
         }
     }
 
-    private func row(_ file: FoundFile) -> some View {
+    private func row(_ file: FoundFile, clone: Bool) -> some View {
         let isOn = Binding(get: { model.selection.contains(file.url) }, set: { _ in model.toggle(file.url) })
         return HStack(spacing: 8) {
             Toggle("", isOn: isOn).labelsHidden()
@@ -241,6 +272,10 @@ struct DuplicatesView: View {
                 Text(file.folder).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
             }
             Spacer()
+            if clone {
+                Label("Clone", systemImage: "link").font(.caption).foregroundStyle(.secondary)
+                    .help("An APFS clone: it shares its data with another copy here, so removing it frees little or no space.")
+            }
             Text(file.modified.formatted(date: .abbreviated, time: .omitted))
                 .font(.caption).foregroundStyle(.secondary)
         }

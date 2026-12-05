@@ -54,6 +54,7 @@ struct ContentView: View {
         } detail: {
             let current = section ?? .explorer
             VStack(spacing: 0) {
+                FullDiskAccessBanner()
                 ScreenHeader(section: current)
                 Divider()
                 Group {

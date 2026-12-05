@@ -40,12 +40,14 @@ final class DiskScanner: @unchecked Sendable {
     private let keys: [URLResourceKey] = [
         .isDirectoryKey, .isSymbolicLinkKey, .isPackageKey,
         .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .volumeIdentifierKey,
-    ]
+    ] + StorageInfo.resourceKeys
     /// How many folder levels below the root get scanned in parallel.
     private let parallelDepth = 2
     private let onProgress: @Sendable (Int, String) -> Void
     private let counter = ProgressCounter()
     private let flag = CancelFlag()
+    /// Hard links and clones are counted once, in whichever path is found first.
+    private let shared = SharedStorageTracker()
     private var rootVolume: (NSCopying & NSSecureCoding & NSObjectProtocol)?
 
     init(onProgress: @escaping @Sendable (Int, String) -> Void) {
@@ -92,8 +94,13 @@ final class DiskScanner: @unchecked Sendable {
                 child.parent = node
                 folders.append(child)
             } else {
-                let size = Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? 0)
+                var size = Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? 0)
+                let storage = StorageInfo.read(entry, values: values)
+                if let key = storage.key, !shared.claim(key) {
+                    size = 0 // already counted through another path
+                }
                 let child = FileNode(url: entry, isDirectory: false, size: size)
+                child.sharesStorage = storage.isShared
                 child.parent = node
                 files.append(child)
             }

@@ -9,6 +9,14 @@ All notable changes to Hoardless. The format follows [Keep a Changelog](https://
 - Automatic releases: merging a version bump to `main` publishes a GitHub release with a DMG, a zip and checksums.
 - Pull request builds that fail on warnings and upload the app for testing.
 - `scripts/bump-version.sh`, `scripts/package.sh` and `scripts/release-notes.sh`.
+- Full Disk Access check: a banner explains what's hidden without it and opens the right Settings pane; the Junk Cleaner and Settings show it too.
+- Unit tests (`swift test`) for the protected-folder check, the scanner, duplicates and the treemap layout, run on every pull request.
+
+### Fixed
+
+- Hard links and APFS clones are counted once in the Disk Explorer, so folder sizes are no longer inflated. They show a link icon.
+- Duplicates no longer lists clones of the same file (removing them frees nothing), and counts clones once in the space that can be freed.
+- Large & Old Files lists each hard-linked file once.
 
 ## [0.3.0] - 2026-12-04
 
