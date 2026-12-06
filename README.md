@@ -7,7 +7,7 @@
 **See what's filling your Mac, and clean it up safely. Free and open source.**
 
 [![Build](https://github.com/Donaschmi/Hoardless/actions/workflows/build.yml/badge.svg)](https://github.com/Donaschmi/Hoardless/actions/workflows/build.yml)
-![macOS 13+](https://img.shields.io/badge/macOS-13%2B-2B3A85?logo=apple&logoColor=white)
+![macOS 13+](https://img.shields.io/badge/macOS-13%2B-2B3A85)
 ![Swift](https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white)
 ![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-22C3AD)
 [![License: MIT](https://img.shields.io/badge/License-MIT-7FF2E0.svg)](LICENSE)
@@ -18,7 +18,7 @@
 
 ---
 
-Hoardless is a native macOS app in the spirit of CleanMyMac, DaisyDisk and GrandPerspective, without the subscription. It shows you where your disk space went, finds junk you can safely remove, and moves anything you pick to the Trash, so every cleanup can be undone.
+Hoardless is a native macOS app in the spirit of CleanMyMac, DaisyDisk and GrandPerspective, free and open source. It shows you where your disk space went, finds junk you can safely remove, and moves anything you pick to the Trash, so every cleanup can be undone.
 
 <p align="center"><img src="docs/screenshot-explorer.webp" width="800" alt="Disk Explorer showing a home folder as a treemap and a sorted list"></p>
 
@@ -29,10 +29,7 @@ Hoardless is a native macOS app in the spirit of CleanMyMac, DaisyDisk and Grand
   </tr>
   <tr>
     <td align="center" width="50%"><img src="docs/screenshot-large.webp" alt="Large &amp; Old Files"><br><b>Large &amp; Old Files</b>: big files you haven't touched in a while</td>
-    <td align="center" width="50%"><img src="docs/screenshot-history.webp" alt="Cleanup History"><br><b>Cleanup History</b>: everything removed, with Put Back</td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2"><img src="docs/screenshot-widget.png" width="346" alt="Hoardless menu bar panel"><br><b>Menu bar</b>: free space and a quick junk check</td>
+    <td align="center" width="50%"><img src="docs/screenshot-widget.png" width="346" alt="Hoardless menu bar panel"><br><b>Menu bar</b>: free space and a quick junk check</td>
   </tr>
 </table>
 
@@ -59,7 +56,9 @@ Hoardless is built to be hard to misuse:
 - **Nothing is selected unless it's safe.** Only caches, logs and build data are pre-selected in Junk Cleaner. Everything else is opt-in.
 - **Apps are checked first.** Apple apps can't be uninstalled, running apps must be quit, and Docker or the Simulator must be closed before their data is touched.
 - **At least one copy is always kept** in Duplicates and Similar Photos.
-- **No network, no tracking, no account.** Hoardless never sends anything anywhere. The only network call is the optional update check (off by default), which reads GitHub's public list of releases.
+- **No tracking, no account.** Hoardless never sends your data anywhere. The only network call is the optional update check (off by default), which reads GitHub's public list of releases.
+
+Hoardless is provided as is, without any warranty (see the [MIT license](LICENSE)). It's careful, but it can't know which files matter to you: look at what you've selected before you clean, keep a backup (Time Machine or similar), and check the Trash before you empty it.
 
 ## Install
 
@@ -173,4 +172,4 @@ Bug reports, feature ideas and pull requests are all welcome. Please read [CONTR
 
 [MIT](LICENSE). Use it, fork it, ship it.
 
-<div align="center"><sub>Made with SwiftUI. Not affiliated with Apple.</sub></div>
+<div align="center"><sub>Made with SwiftUI. Hoardless is an independent project and is not affiliated with Apple or with the makers of CleanMyMac, DaisyDisk or GrandPerspective. Mac and macOS are trademarks of Apple Inc.</sub></div>
