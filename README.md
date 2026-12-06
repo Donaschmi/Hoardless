@@ -20,16 +20,19 @@
 
 Hoardless is a native macOS app in the spirit of CleanMyMac, DaisyDisk and GrandPerspective, without the subscription. It shows you where your disk space went, finds junk you can safely remove, and moves anything you pick to the Trash, so every cleanup can be undone.
 
-<p align="center"><img src="docs/screenshot-explorer.png" width="800" alt="Disk Explorer showing a home folder as a treemap and a sorted list"></p>
+<p align="center"><img src="docs/screenshot-explorer.webp" width="800" alt="Disk Explorer showing a home folder as a treemap and a sorted list"></p>
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshot-junk.png" alt="Junk Cleaner"><br><b>Junk Cleaner</b>: pick whole categories or single items</td>
-    <td align="center" width="50%"><img src="docs/screenshot-large.png" alt="Large &amp; Old Files"><br><b>Large &amp; Old Files</b>: big files you haven't touched in a while</td>
+    <td align="center" width="50%"><img src="docs/screenshot-overview.webp" alt="Storage Overview"><br><b>Storage Overview</b>: what fills your disk, System Data included</td>
+    <td align="center" width="50%"><img src="docs/screenshot-junk.webp" alt="Junk Cleaner"><br><b>Junk Cleaner</b>: pick whole categories or single items</td>
   </tr>
   <tr>
-    <td align="center" width="50%"><img src="docs/screenshot-history.png" alt="Cleanup History"><br><b>Cleanup History</b>: everything removed, with Put Back</td>
-    <td align="center" width="50%"><img src="docs/screenshot-widget.png" width="346" alt="Hoardless menu bar panel"><br><b>Menu bar</b>: free space and a quick junk check</td>
+    <td align="center" width="50%"><img src="docs/screenshot-large.webp" alt="Large &amp; Old Files"><br><b>Large &amp; Old Files</b>: big files you haven't touched in a while</td>
+    <td align="center" width="50%"><img src="docs/screenshot-history.webp" alt="Cleanup History"><br><b>Cleanup History</b>: everything removed, with Put Back</td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="docs/screenshot-widget.png" width="346" alt="Hoardless menu bar panel"><br><b>Menu bar</b>: free space and a quick junk check</td>
   </tr>
 </table>
 
