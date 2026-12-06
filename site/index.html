@@ -156,15 +156,6 @@
 
       <div class="row flip">
         <div class="row-text">
-          <p class="kicker" style="--k:#4CBF6B">Cleanup History</p>
-          <h2>Changed your mind? Put it back.</h2>
-          <p>Every cleanup is logged. As long as the item is still in the Trash, one click restores it to where it was.</p>
-        </div>
-        <img class="shot" src="assets/history.webp" width="1422" height="1030" loading="lazy" alt="Cleanup History grouped by day with Put Back buttons">
-      </div>
-
-      <div class="row">
-        <div class="row-text">
           <p class="kicker" style="--k:#3BA7D9">Menu bar</p>
           <h2>Always one click away.</h2>
           <p>A small panel in the menu bar shows free space and an estimate of the junk Hoardless can clear. Optional notifications warn you when space runs low.</p>
@@ -185,7 +176,7 @@
         <li><strong>Only safe items are pre-selected.</strong> Caches, logs and build data. Everything else is opt-in.</li>
         <li><strong>Apps are checked first.</strong> Apple apps can't be uninstalled, and running apps, Docker or the Simulator must be closed first.</li>
         <li><strong>At least one copy is always kept</strong> in Duplicates and Similar Photos.</li>
-        <li><strong>No network, no tracking, no account.</strong> Hoardless never sends anything anywhere.</li>
+        <li><strong>No tracking, no account.</strong> Hoardless never sends your data anywhere. The only network call is the optional update check (off by default), which reads GitHub&rsquo;s public list of releases.</li>
       </ul>
     </div>
   </section>
@@ -249,6 +240,10 @@ open build/Hoardless.app</code></pre>
         <p>macOS protects it. Grant Full Disk Access to Hoardless in System Settings › Privacy &amp; Security.</p>
       </details>
       <details>
+        <summary>Is there a warranty?</summary>
+        <p>No. Hoardless is provided as is, without any warranty, under the MIT license. It's careful, but it can't know which files matter to you: look at what you've selected before you clean, keep a backup, and check the Trash before you empty it.</p>
+      </details>
+      <details>
         <summary>Can I get something back after emptying the Trash?</summary>
         <p>No. Once the Trash is emptied the data is gone, unless you have a Time Machine backup.</p>
       </details>
@@ -276,7 +271,7 @@ open build/Hoardless.app</code></pre>
 <footer class="footer">
   <div class="wrap footer-inner">
     <span>Hoardless · <a href="https://github.com/Donaschmi/Hoardless/blob/main/LICENSE">MIT License</a> · <a href="https://github.com/Donaschmi/Hoardless/releases">Releases</a> · <a href="https://github.com/Donaschmi/Hoardless/blob/main/CHANGELOG.md">Changelog</a></span>
-    <span>Made with SwiftUI. Not affiliated with Apple.</span>
+    <span>Made with SwiftUI. Not affiliated with Apple. Mac and macOS are trademarks of Apple Inc.</span>
   </div>
 </footer>
 
